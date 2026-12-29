@@ -233,12 +233,10 @@ export default function LoginPage() {
       }
 
       setSuccess(true)
+      // Full page load on purpose so the server sees the fresh sign-in cookies.
+      const destination = profile.role === 'admin' ? '/admin/dashboard' : '/dashboard'
       setTimeout(() => {
-        if (profile.role === 'admin') {
-          window.location.href = '/admin/dashboard'
-        } else {
-          window.location.href = '/dashboard'
-        }
+        window.location.href = destination
       }, 1600)
     } catch (err: unknown) {
       const e = err as { message?: string }

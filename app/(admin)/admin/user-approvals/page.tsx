@@ -9,7 +9,7 @@ import { Clock, Check, X, Mail, User } from 'lucide-react'
 import type { Profile } from '@/types'
 
 export default async function UserApprovalsPage() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: { user }, error: userError } = await supabase.auth.getUser()
   if (userError || !user) {

@@ -20,7 +20,7 @@ const PageHeader = nextDynamic(() => import('@/components/PageHeader').then(mod 
 
 export default async function AdminDashboardPage() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) {

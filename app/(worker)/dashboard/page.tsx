@@ -19,7 +19,7 @@ const TaskCard = nextDynamic(() => import('@/components/TaskCard').then(mod => (
 
 export default async function DashboardPage() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) {

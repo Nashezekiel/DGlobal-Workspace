@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server'
  * itself; hiding the button in the UI is not enough.
  */
 export async function requireAdmin() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) return { ok: false as const, error: 'Not authenticated.' }
 
