@@ -133,7 +133,14 @@ export function CallsAdminPanel({
               <p className="font-medium text-gray-900">Calls for staff</p>
               <p className="text-sm text-gray-600">When off, only Admin sees Calls. When on, only staff you add below can use it.</p>
             </div>
-            <Switch checked={settings.enabled} disabled={busy === 'enabled'} onCheckedChange={toggleEnabled} aria-label="Turn Calls on for staff" />
+            <div className="flex shrink-0 items-center gap-3">
+              <span className={`text-sm font-semibold ${settings.enabled ? 'text-green-700' : 'text-gray-500'}`}>{settings.enabled ? 'On' : 'Off'}</span>
+              <Switch checked={settings.enabled} disabled={busy === 'enabled'} onCheckedChange={toggleEnabled} aria-label="Turn Calls on for staff" />
+              <Button size="sm" variant={settings.enabled ? 'outline' : 'default'} disabled={busy === 'enabled'} onClick={() => toggleEnabled(!settings.enabled)}
+                className={settings.enabled ? '' : 'bg-brand-purple hover:bg-brand-purple/90 text-white'}>
+                {settings.enabled ? 'Turn off' : 'Turn on'}
+              </Button>
+            </div>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">

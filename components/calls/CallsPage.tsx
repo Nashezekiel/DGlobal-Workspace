@@ -315,7 +315,8 @@ export function CallsPage({ isAdmin }: { isAdmin: boolean }) {
 
       {isAdmin && !settings?.enabled && (
         <div className="rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
-          Calls is switched off for staff. Turn it on under <button type="button" className="font-semibold underline" onClick={() => setTab('manage')}>Manage</button> when you&apos;re ready.
+          <span>Calls is switched off, so staff can&apos;t see it yet.</span>{' '}
+          <button type="button" className="font-semibold underline" onClick={() => setTab('manage')}>Go to Manage to turn it on</button>
         </div>
       )}
 
