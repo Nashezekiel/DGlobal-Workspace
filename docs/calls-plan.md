@@ -1,6 +1,8 @@
-# Calls section: plan (not built yet)
+# Calls section
 
-Status: **design only**. Nothing is built until the phone provider (Airtel Business) and its API details are confirmed.
+Status: **phase 1 built** (migration `20261229040000_calls.sql`). Admin switch, departments and leads, staff access requests, dial pad (calls go through the staff member's own phone for now), manual call log, and missed call → call-back task are live. Live Airtel calling, webhooks and recordings (phases 2 and 4) wait for the Airtel API details.
+
+Note: staff can belong to more than one department (table `call_department_members`), instead of a single `profiles.department_id`. The global switch is `call_settings.enabled`.
 
 ## What it does
 

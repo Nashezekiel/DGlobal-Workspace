@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, lazy, Suspense } from 'react'
+import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import dgLogo from '@/app/DGlogo.png'
@@ -18,6 +18,7 @@ const navItems = [
   { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList },
   { href: '/achieved', label: 'Archived', icon: Trophy },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/reports', label: 'Reports', icon: FileText },
   { href: '/report-bug', label: 'Report Bug', icon: Bug },
@@ -32,6 +33,15 @@ export default function WorkerLayout({
   const pathname = usePathname()
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [callsOn, setCallsOn] = useState(false)
+
+  // Calls only shows once Admin has switched it on
+  useEffect(() => {
+    supabase.from('call_settings').select('enabled').eq('id', 1).maybeSingle()
+      .then(({ data }) => setCallsOn(!!data?.enabled))
+  }, [])
+
+  const visibleNav = navItems.filter(item => !item.callsOnly || callsOn)
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -83,7 +93,7 @@ export default function WorkerLayout({
         {/* Navigation */}
         <nav className="flex-1 p-4 overflow-y-auto" aria-label="Main navigation">
           <ul className="space-y-1">
-            {navItems.map(({ href, label, icon: Icon }) => {
+            {visibleNav.map(({ href, label, icon: Icon }) => {
               const isActive = pathname === href
               return (
                 <li key={href}>
