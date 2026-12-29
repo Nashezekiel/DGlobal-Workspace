@@ -75,7 +75,7 @@ export function GlobalSearch() {
         supabase
           .from('tasks')
           .select('id,title,description,status,priority')
-          .or(`assigned_to.eq.${user.id},and(assigned_role.eq.worker,assigned_to.is.null)`)
+          .eq('assigned_to', user.id)
           .ilike('title', term)
           .order('created_at', { ascending: false })
           .limit(8),
