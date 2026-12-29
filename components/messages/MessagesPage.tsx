@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 import { displayName } from '@/lib/display-name'
+import { fetchDirectory, type DirectoryEntry } from '@/lib/directory'
 import { useActionDialog } from '@/components/ActionDialog'
 
 interface Message {
@@ -24,6 +25,7 @@ interface Message {
   reply_to_id?: string | null
   replied_to?: {
     content: string
+    sender_id?: string | null
     profiles: { full_name: string; role?: string | null } | null
   } | null
 }
@@ -39,6 +41,7 @@ export default function MessagesPage() {
   const [newRoomDescription, setNewRoomDescription] = useState('')
   const [currentUserId, setCurrentUserId] = useState<string>('')
   const [roomsError, setRoomsError] = useState(false)
+  const [directory, setDirectory] = useState<Record<string, DirectoryEntry>>({})
   const [sendError, setSendError] = useState<string | null>(null)
   const { confirm, dialog } = useActionDialog()
   const [replyingTo, setReplyingTo] = useState<Message | null>(null)
@@ -79,6 +82,7 @@ export default function MessagesPage() {
             profiles(full_name, role),
             replied_to:messages!reply_to_id(
               content,
+              sender_id,
               profiles(full_name, role)
             )
           `)
@@ -86,6 +90,10 @@ export default function MessagesPage() {
           .order('created_at', { ascending: true })
 
         setMessages(data || [])
+        const loaded = (data || []) as Message[]
+        fetchDirectory(loaded.flatMap(m => [m.sender_id, m.replied_to?.sender_id || ''])).then(found =>
+          setDirectory(prev => ({ ...prev, ...found }))
+        )
 
         const channel = supabase
           .channel(`messages:${selectedRoom}`)
@@ -102,13 +110,20 @@ export default function MessagesPage() {
                 profiles(full_name, role),
                 replied_to:messages!reply_to_id(
                   content,
+                  sender_id,
                   profiles(full_name, role)
                 )
               `)
               .eq('id', payload.new.id)
               .single()
 
-            if (data) setMessages(prev => [...prev, data as Message])
+            if (data) {
+              const msg = data as Message
+              setMessages(prev => [...prev, msg])
+              fetchDirectory([msg.sender_id, msg.replied_to?.sender_id || '']).then(found =>
+                setDirectory(prev => ({ ...prev, ...found }))
+              )
+            }
           })
           .subscribe()
 
@@ -176,6 +191,13 @@ export default function MessagesPage() {
 
     setNewMessage('')
     setReplyingTo(null)
+  }
+
+  // Prefer the safe directory; fall back to the joined profile (before the DB update).
+  const nameOf = (senderId: string | null | undefined, joined: Message['profiles'], fallback = 'Unknown') => {
+    const entry = senderId ? directory[senderId] : undefined
+    if (entry) return displayName({ full_name: entry.display_name, role: entry.role }, fallback)
+    return displayName(joined, fallback)
   }
 
   const formatTime = (dateString: string) => {
@@ -392,13 +414,13 @@ export default function MessagesPage() {
                       )}
                       <div className={`flex items-start gap-2 group ${message.sender_id === currentUserId ? 'flex-row-reverse' : ''}`}>
                         <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-white font-medium text-sm mt-1 shadow-sm ${message.sender_id === currentUserId ? 'bg-purple-600' : 'bg-gradient-to-br from-blue-500 to-indigo-500'}`}>
-                          {displayName(message.profiles, 'U').charAt(0)}
+                          {nameOf(message.sender_id, message.profiles, 'U').charAt(0)}
                         </div>
                         
                         <div className={`flex flex-col max-w-[75%] ${message.sender_id === currentUserId ? 'items-end' : 'items-start'}`}>
                           <div className={`flex items-center gap-2 mb-1 ${message.sender_id === currentUserId ? 'flex-row-reverse' : ''}`}>
                             <span className="font-medium text-xs text-gray-500">
-                              {message.sender_id === currentUserId ? 'You' : displayName(message.profiles)}
+                              {message.sender_id === currentUserId ? 'You' : nameOf(message.sender_id, message.profiles)}
                             </span>
                             <span className="text-[10px] text-gray-400">
                               {formatTime(message.created_at)}
@@ -418,7 +440,7 @@ export default function MessagesPage() {
                                   : 'bg-gray-50 border-purple-500 text-gray-600'
                               }`}>
                                 <span className="font-semibold block mb-0.5">
-                                  {displayName(message.replied_to.profiles)}
+                                  {nameOf(message.replied_to.sender_id, message.replied_to.profiles)}
                                 </span>
                                 <span className="truncate block max-w-xs">{message.replied_to.content}</span>
                               </div>
@@ -454,7 +476,7 @@ export default function MessagesPage() {
                 <div className="flex items-center justify-between px-4 py-3 bg-purple-50/50 border-b border-purple-100">
                   <div className="flex-1 border-l-2 border-purple-500 pl-3">
                     <div className="text-xs font-semibold text-purple-700 mb-0.5">
-                      Replying to {displayName(replyingTo.profiles)}
+                      Replying to {nameOf(replyingTo.sender_id, replyingTo.profiles)}
                     </div>
                     <div className="text-sm text-gray-600 truncate max-w-md">
                       {replyingTo.content}

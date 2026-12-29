@@ -18,6 +18,11 @@
 --   Admin, the service role and the SQL editor (auth.uid() is null) are not
 --   affected.
 --
+-- Written against the live policies exported on 2026-12-29. These triggers
+-- close gaps the policies leave open: staff could UPDATE any task column and
+-- DELETE their own tasks (tasks_*_admin_or_assigned_worker), and could set
+-- the status of their own bug reports (bug_reports_update_owner_or_admin).
+--
 -- What this does NOT change
 --   * No tables or columns are added or removed. No data is touched.
 --   * Read access (who can SELECT what) still depends on RLS. Review the
@@ -260,10 +265,13 @@ begin
   if old.sender_id is distinct from auth.uid() then
     raise exception 'You can only change your own messages.' using errcode = '42501';
   end if;
-  if tg_op = 'UPDATE' and (new.sender_id is distinct from old.sender_id or new.room_id is distinct from old.room_id) then
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  if new.sender_id is distinct from old.sender_id or new.room_id is distinct from old.room_id then
     raise exception 'Messages cannot be moved or re-assigned.' using errcode = '42501';
   end if;
-  return coalesce(new, old);
+  return new;
 end;
 $$;
 
@@ -311,6 +319,11 @@ begin
     new.resolved_at := null;
     new.resolved_by := null;
     return new;
+  end if;
+
+  -- Staff may withdraw (delete) their own report, but not change its status.
+  if tg_op = 'DELETE' and old.reported_by = auth.uid() then
+    return old;
   end if;
 
   raise exception 'Only Admin can update bug reports.' using errcode = '42501';

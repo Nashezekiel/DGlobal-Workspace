@@ -10,6 +10,7 @@ import { Task } from '@/types'
 import { Send, FileText, CheckCircle, Link as LinkIcon } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { safeHttpUrl } from '@/lib/submission'
+import { fetchAdminIds } from '@/lib/directory'
 
 interface TaskSubmissionDialogProps {
   task: Task
@@ -93,11 +94,11 @@ export function TaskSubmissionDialog({
       if (taskError) throw taskError
 
       // Let Admin know (best effort: a failed alert must not undo the submission)
-      const { data: admins } = await supabase.from('profiles').select('id').eq('role', 'admin')
-      if (admins && admins.length > 0) {
+      const adminIds = await fetchAdminIds()
+      if (adminIds.length > 0) {
         await supabase.from('notifications').insert(
-          admins.map((admin: { id: string }) => ({
-            user_id: admin.id,
+          adminIds.map(adminId => ({
+            user_id: adminId,
             type: 'submission',
             title: 'Task Submitted for Review',
             message: `"${task.title}" has been submitted for your review.`,
