@@ -192,6 +192,12 @@ export function CallsAdminPanel({
         <CardHeader>
           <CardTitle className="text-lg">Departments</CardTitle>
           <p className="text-sm text-gray-600">The key is what callers press on the phone menu. The lead gets a call-back task for every missed call.</p>
+          <p className="text-sm text-gray-600">People you add here get an alert straight away.</p>
+          {!settings.enabled && (
+            <p className="mt-2 rounded-md bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
+              Staff you add won&apos;t see Calls in their menu until you turn on <span className="font-semibold">Calls for staff</span> above. They get an alert when you do.
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           {departments.map(dept => {
