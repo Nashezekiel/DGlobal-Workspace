@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Task } from '@/types'
 import { Send, FileText, CheckCircle, Link as LinkIcon } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { safeHttpUrl } from '@/lib/submission'
 
 interface TaskSubmissionDialogProps {
   task: Task
@@ -40,13 +41,13 @@ export function TaskSubmissionDialog({
 
   const wordCount = countWords(note)
   const isNoteValid = wordCount >= 5
-  const isLinkValid = proofLink.trim().length > 0
+  const isLinkValid = !!safeHttpUrl(proofLink)
   const isValid = isNoteValid && isLinkValid
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!isLinkValid) {
-      setError('Please provide a valid proof link.')
+      setError('Please provide a valid proof link starting with http:// or https://')
       return
     }
     if (!isNoteValid) {
@@ -64,24 +65,47 @@ export function TaskSubmissionDialog({
         return
       }
 
+      const safeLink = safeHttpUrl(proofLink)
+      if (!safeLink) {
+        setError('Please provide a valid proof link starting with http:// or https://')
+        return
+      }
+
       // Build structured content — backward-compatible JSON
       const contentPayload = JSON.stringify({
         note: note.trim(),
-        link: proofLink.trim(),
+        link: safeLink,
       })
 
-      await supabase.from('submissions').insert({
+      const { error: submissionError } = await supabase.from('submissions').insert({
         task_id: task.id,
         worker_id: user.id,
         content: contentPayload,
         status: 'pending_review',
         submitted_at: new Date().toISOString(),
       })
+      if (submissionError) throw submissionError
 
-      await supabase.from('tasks').update({
+      const { error: taskError } = await supabase.from('tasks').update({
         status: 'under_review',
         updated_at: new Date().toISOString(),
       }).eq('id', task.id)
+      if (taskError) throw taskError
+
+      // Let Admin know (best effort: a failed alert must not undo the submission)
+      const { data: admins } = await supabase.from('profiles').select('id').eq('role', 'admin')
+      if (admins && admins.length > 0) {
+        await supabase.from('notifications').insert(
+          admins.map((admin: { id: string }) => ({
+            user_id: admin.id,
+            type: 'submission',
+            title: 'Task Submitted for Review',
+            message: `"${task.title}" has been submitted for your review.`,
+            link: '/admin/tasks/review',
+            is_read: false,
+          }))
+        )
+      }
 
       // Reset form
       setNote('')

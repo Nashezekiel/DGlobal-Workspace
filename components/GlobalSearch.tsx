@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { supabase } from '@/lib/supabase/client'
 import { Search, X, FileText, MessageSquare, Bug, User } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,8 @@ export function GlobalSearch() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[]>([])
   const [isLoading, setIsLoading] = useState(false)
+  const [searchError, setSearchError] = useState(false)
+  const latestRequest = useRef(0)
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -58,55 +61,67 @@ export function GlobalSearch() {
   }, [query])
 
   const performSearch = async (searchQuery: string) => {
+    const requestId = ++latestRequest.current
     setIsLoading(true)
+    setSearchError(false)
     try {
-      // In a real app, this would query the database
-      // For now, we'll use mock results
-      const mockResults: SearchResult[] = [
-        {
-          id: '1',
-          type: 'task',
-          title: 'Update user authentication',
-          description: 'Implement OAuth2 login flow',
-          url: '/my-tasks',
-          metadata: { status: 'in_progress', priority: 'high' },
-        },
-        {
-          id: '2',
-          type: 'task',
-          title: 'Fix navigation bug',
-          description: 'Mobile menu not closing properly',
-          url: '/my-tasks',
-          metadata: { status: 'pending', priority: 'medium' },
-        },
-        {
-          id: '3',
-          type: 'message',
-          title: 'Project Alpha discussion',
-          description: 'Latest updates on the project',
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      // Escape LIKE wildcards so the search is literal.
+      const term = `%${searchQuery.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`
+
+      const [tasksRes, roomsRes, bugsRes] = await Promise.all([
+        supabase
+          .from('tasks')
+          .select('id,title,description,status,priority')
+          .or(`assigned_to.eq.${user.id},and(assigned_role.eq.worker,assigned_to.is.null)`)
+          .ilike('title', term)
+          .order('created_at', { ascending: false })
+          .limit(8),
+        supabase.from('rooms').select('id,name,description').ilike('name', term).limit(5),
+        supabase
+          .from('bug_reports')
+          .select('id,title,description,severity')
+          .eq('reported_by', user.id)
+          .ilike('title', term)
+          .limit(5),
+      ])
+
+      if (requestId !== latestRequest.current) return // a newer search is running
+      if (tasksRes.error && roomsRes.error && bugsRes.error) setSearchError(true)
+
+      const found: SearchResult[] = [
+        ...(tasksRes.data || []).map(t => ({
+          id: `task-${t.id}`,
+          type: 'task' as const,
+          title: t.title,
+          description: t.description || undefined,
+          url: t.status === 'achieved' ? '/achieved' : '/my-tasks',
+          metadata: { status: t.status, priority: t.priority },
+        })),
+        ...(roomsRes.data || []).map(r => ({
+          id: `room-${r.id}`,
+          type: 'message' as const,
+          title: `#${r.name}`,
+          description: r.description || undefined,
           url: '/messages',
-        },
-        {
-          id: '4',
-          type: 'bug',
-          title: 'Login page error',
-          description: 'Users cannot login on mobile devices',
+        })),
+        ...(bugsRes.data || []).map(b => ({
+          id: `bug-${b.id}`,
+          type: 'bug' as const,
+          title: b.title,
+          description: b.description || undefined,
           url: '/report-bug',
-          metadata: { severity: 'critical' },
-        },
+          metadata: { severity: b.severity },
+        })),
       ]
-
-      const filtered = mockResults.filter(
-        (result) =>
-          result.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          result.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-
-      setResults(filtered)
+      setResults(found)
     } catch (error) {
       console.error('Search error:', error)
+      if (requestId === latestRequest.current) setSearchError(true)
     } finally {
-      setIsLoading(false)
+      if (requestId === latestRequest.current) setIsLoading(false)
     }
   }
 
@@ -150,7 +165,8 @@ export function GlobalSearch() {
     <>
       <Button
         variant="outline"
-        className="w-64 justify-start text-muted-foreground"
+        className="w-full md:w-64 justify-start text-muted-foreground"
+        aria-label="Search (Ctrl+K)"
         onClick={() => setOpen(true)}
       >
         <Search className="h-4 w-4 mr-2" />
@@ -165,7 +181,8 @@ export function GlobalSearch() {
           <div className="flex items-center border-b px-3">
             <Search className="h-4 w-4 mr-2 text-muted-foreground" />
             <Input
-              placeholder="Search tasks, messages, bugs, users..."
+              placeholder="Search your tasks, chat rooms and bug reports..."
+              aria-label="Search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="border-0 focus-visible:ring-0 h-12"
@@ -176,6 +193,7 @@ export function GlobalSearch() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setQuery('')}
+                aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -186,6 +204,10 @@ export function GlobalSearch() {
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <div className="text-sm text-muted-foreground">Searching...</div>
+              </div>
+            ) : searchError ? (
+              <div role="alert" className="py-8 text-center text-sm text-red-600">
+                Search isn&apos;t available right now. Please try again.
               </div>
             ) : query.trim() && results.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-center">

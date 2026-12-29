@@ -1,5 +1,9 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { rethrowIfNextError } from '@/lib/next-errors'
+
+// Always render per request (uses the signed-in user's cookies).
+export const revalidate = 0
 import dynamic from 'next/dynamic'
 import { ClipboardList, CheckCircle, Clock, AlertCircle, TrendingUp, Calendar } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -236,6 +240,7 @@ export default async function DashboardPage() {
       </div>
     )
   } catch (error) {
+    rethrowIfNextError(error)
     console.error('Dashboard error:', error)
     // Only redirect if it's clearly an auth error, not a transient network issue
     const errMsg = (error as Error)?.message || ''

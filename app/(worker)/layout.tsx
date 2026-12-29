@@ -44,6 +44,7 @@ export default function WorkerLayout({
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -56,7 +57,7 @@ export default function WorkerLayout({
             <div className="flex items-center justify-center w-10 h-10 rounded-xl overflow-hidden border border-purple-100 bg-white">
               <Image
                 src={dgLogo}
-                alt="DGG-Workspace logo"
+                alt="DGG logo"
                 width={40}
                 height={40}
                 className="h-full w-full object-contain"
@@ -64,7 +65,7 @@ export default function WorkerLayout({
               />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-gray-900 truncate">DGG-Workspace</h1>
+              <h1 className="text-lg font-bold text-gray-900 truncate">DGG Workspace</h1>
               <p className="text-xs text-gray-500">Task Management</p>
             </div>
           </div>
@@ -72,6 +73,7 @@ export default function WorkerLayout({
             variant="ghost"
             size="icon"
             className="md:hidden"
+            aria-label="Close menu"
             onClick={() => setMobileMenuOpen(false)}
           >
             <X className="h-5 w-5" />
@@ -79,7 +81,7 @@ export default function WorkerLayout({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 p-4">
+        <nav className="flex-1 p-4 overflow-y-auto" aria-label="Main navigation">
           <ul className="space-y-1">
             {navItems.map(({ href, label, icon: Icon }) => {
               const isActive = pathname === href
@@ -87,6 +89,7 @@ export default function WorkerLayout({
                 <li key={href}>
                   <Link
                     href={href}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                       isActive
@@ -126,6 +129,7 @@ export default function WorkerLayout({
                 variant="ghost"
                 size="icon"
                 className="md:hidden -ml-2 text-gray-600 hover:text-brand-purple hover:bg-purple-50"
+                aria-label="Open menu"
                 onClick={() => setMobileMenuOpen(true)}
               >
                 <Menu className="h-5 w-5" />

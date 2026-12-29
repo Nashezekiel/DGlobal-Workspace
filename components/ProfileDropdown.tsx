@@ -15,9 +15,9 @@ import {
 
 export function ProfileDropdown() {
   const router = useRouter()
-  const [user, setUser] = useState<{ full_name: string; email: string; role?: string; avatar_url?: string }>({
+  const [user, setUser] = useState<{ full_name: string; email?: string; role?: string; avatar_url?: string; isAdmin: boolean }>({
     full_name: 'User',
-    email: 'No email',
+    isAdmin: false,
   })
 
   useEffect(() => {
@@ -31,12 +31,17 @@ export function ProfileDropdown() {
         .eq('id', authUser.id)
         .single()
 
-      setUser({
-        full_name: profile?.full_name || authUser.email?.split('@')[0] || 'User',
-        email: authUser.email || 'No email',
-        role: profile?.job_role || profile?.role || undefined,
-        avatar_url: profile?.avatar_url,
-      })
+      const isAdmin = profile?.role === 'admin'
+      // The admin sign-in account is private: never show its name or email in the UI.
+      setUser(isAdmin
+        ? { full_name: 'Admin', isAdmin: true, avatar_url: profile?.avatar_url }
+        : {
+            full_name: profile?.full_name || 'User',
+            email: authUser.email || undefined,
+            role: profile?.job_role || profile?.role || undefined,
+            avatar_url: profile?.avatar_url,
+            isAdmin: false,
+          })
     }
     loadUser()
   }, [])
@@ -49,9 +54,10 @@ export function ProfileDropdown() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="flex items-center gap-2 hover:bg-brand-purple/10 hover:text-brand-purple">
+        <Button variant="ghost" aria-label="Account menu" className="flex items-center gap-2 hover:bg-brand-purple/10 hover:text-brand-purple">
           {user.avatar_url ? (
-            <img src={user.avatar_url} alt="Profile" className="h-6 w-6 rounded-full object-cover border border-brand-purple/20" />
+            // eslint-disable-next-line @next/next/no-img-element -- avatars are stored as data: URLs, which next/image can't optimise
+            <img src={user.avatar_url} alt="" className="h-6 w-6 rounded-full object-cover border border-brand-purple/20" />
           ) : (
             <User className="h-4 w-4 text-brand-purple" />
           )}
@@ -62,12 +68,12 @@ export function ProfileDropdown() {
         <DropdownMenuItem>
           <div className="flex flex-col">
             <span className="font-semibold text-brand-purple">{user.full_name}</span>
-            <span className="text-xs text-gray-500">{user.email}</span>
+            {user.email && <span className="text-xs text-gray-500">{user.email}</span>}
             {user.role && <span className="text-xs font-medium text-brand-gold mt-0.5 capitalize">{user.role}</span>}
           </div>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="focus:bg-brand-purple/10 focus:text-brand-purple cursor-pointer" onClick={() => router.push('/profile')}>
+        <DropdownMenuItem className="focus:bg-brand-purple/10 focus:text-brand-purple cursor-pointer" onClick={() => router.push(user.isAdmin ? '/admin/profile' : '/profile')}>
           <Settings className="h-4 w-4 mr-2" />
           Profile Settings
         </DropdownMenuItem>

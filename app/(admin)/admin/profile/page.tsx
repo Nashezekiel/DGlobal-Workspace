@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
-import { User, Mail, MapPin, Calendar, Save, Shield, Bell, Camera, Fingerprint, Copy, Check } from 'lucide-react'
+import { User, MapPin, Calendar, Save, Shield, Camera, Fingerprint, Copy, Check } from 'lucide-react'
 import {
   Form,
   FormControl,
@@ -21,11 +21,9 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Switch } from '@/components/ui/switch'
 
 const profileSchema = z.object({
   full_name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
   phone: z.string().optional(),
   location: z.string().optional(),
   job_role: z.string().optional(),
@@ -41,6 +39,7 @@ const JOB_ROLES = [
 export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(false)
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [user, setUser] = useState<Profile | null>(null)
   const [avatarFile, setAvatarFile] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -78,7 +77,6 @@ export default function ProfilePage() {
     resolver: zodResolver(profileSchema),
     defaultValues: {
       full_name: '',
-      email: '',
       phone: '',
       location: '',
       job_role: '',
@@ -108,7 +106,6 @@ export default function ProfilePage() {
         if (profile.avatar_url) setAvatarFile(profile.avatar_url)
         form.reset({
           full_name: profile.full_name || '',
-          email: profile.email || '',
           phone: profile.phone || '',
           location: profile.location || '',
           job_role: profile.job_role || '',
@@ -122,15 +119,16 @@ export default function ProfilePage() {
 
   const onSubmit = async (values: z.infer<typeof profileSchema>) => {
     setIsLoading(true)
+    setSaveError(null)
     try {
       const { data: { user: authUser } } = await supabase.auth.getUser()
       if (!authUser) return
 
-      await supabase
+      // Email is the sign-in address and is not edited here.
+      const { error: updateError } = await supabase
         .from('profiles')
         .update({
           full_name: values.full_name,
-          email: values.email,
           phone: values.phone,
           location: values.location,
           job_role: values.job_role,
@@ -139,11 +137,13 @@ export default function ProfilePage() {
           ...(avatarFile ? { avatar_url: avatarFile } : {}),
         })
         .eq('id', authUser.id)
+      if (updateError) throw updateError
 
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
     } catch (error) {
       console.error('Failed to update profile:', error)
+      setSaveError('Could not save your profile. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -152,6 +152,12 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Profile Settings" subtitle="Manage your account information and preferences" />
+
+      {saveError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {saveError}
+        </div>
+      )}
 
       {saveSuccess && (
         <Card className="bg-green-50 border-green-200">
@@ -177,10 +183,15 @@ export default function ProfilePage() {
                 <div className="flex items-center gap-4 mb-6">
                   <div
                     className="relative w-20 h-20 rounded-full group cursor-pointer overflow-hidden bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white text-2xl font-bold shadow-md border-2 border-transparent hover:border-brand-purple transition-all"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Change profile photo"
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click() } }}
                     onClick={() => fileInputRef.current?.click()}
                   >
                     {avatarFile ? (
-                      <img src={avatarFile} alt="Profile" className="w-full h-full object-cover" />
+                      // eslint-disable-next-line @next/next/no-img-element -- avatar is a data: URL
+                      <img src={avatarFile} alt="" className="w-full h-full object-cover" />
                     ) : (
                       form.watch('full_name')?.charAt(0).toUpperCase() || 'U'
                     )}
@@ -196,7 +207,7 @@ export default function ProfilePage() {
                     onChange={handleImageChange}
                   />
                   <div>
-                    <h3 className="font-semibold text-lg">{form.watch('full_name') || 'User'}</h3>
+                    <h3 className="font-semibold text-lg">Admin</h3>
                     <Badge variant="secondary" className="capitalize">
                       {JOB_ROLES.find(r => r.value === user?.job_role)?.label || user?.job_role || user?.role || 'Worker'}
                     </Badge>
@@ -211,20 +222,6 @@ export default function ProfilePage() {
                       <FormLabel>Full Name</FormLabel>
                       <FormControl>
                         <Input placeholder="Enter your full name" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email Address</FormLabel>
-                      <FormControl>
-                        <Input type="email" placeholder="Enter your email" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -319,10 +316,6 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-3 text-sm">
-                <Mail className="h-4 w-4 text-gray-500" />
-                <span className="text-gray-600">{user?.email || 'No email'}</span>
-              </div>
-              <div className="flex items-center gap-3 text-sm">
                 <Shield className="h-4 w-4 text-brand-purple" />
                 <span className="font-medium text-brand-purple capitalize">
                   {user?.job_role || user?.role || 'Not set'}
@@ -366,45 +359,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Notification Preferences */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Bell className="h-5 w-5" />
-                Notification Preferences
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">Email Notifications</p>
-                  <p className="text-xs text-gray-500">Receive email updates</p>
-                </div>
-                <Switch defaultChecked className="data-[state=checked]:bg-brand-purple data-[state=unchecked]:bg-brand-purple" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">Task Notifications</p>
-                  <p className="text-xs text-gray-500">Get notified about task changes</p>
-                </div>
-                <Switch defaultChecked className="data-[state=checked]:bg-brand-purple data-[state=unchecked]:bg-brand-purple" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">Message Notifications</p>
-                  <p className="text-xs text-gray-500">Get notified about new messages</p>
-                </div>
-                <Switch defaultChecked className="data-[state=checked]:bg-brand-purple data-[state=unchecked]:bg-brand-purple" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">Sound Alerts</p>
-                  <p className="text-xs text-gray-500">Play sound for notifications</p>
-                </div>
-                <Switch defaultChecked className="data-[state=checked]:bg-brand-purple data-[state=unchecked]:bg-brand-purple" />
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

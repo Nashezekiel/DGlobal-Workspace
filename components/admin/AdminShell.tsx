@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive } from 'lucide-react'
+import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive, Bug } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { NotificationBell } from '@/components/NotificationBell'
 import { ProfileDropdown } from '@/components/ProfileDropdown'
@@ -19,6 +19,7 @@ const navItems = [
   { href: '/admin/archived', label: 'Archived', icon: Archive },
   { href: '/admin/user-approvals', label: 'User Approvals', icon: UserCheck },
   { href: '/admin/messages', label: 'Messages', icon: MessageSquare },
+  { href: '/admin/bug-reports', label: 'Bug Reports', icon: Bug },
   { href: '/admin/team', label: 'Team Management', icon: Users },
   { href: '/admin/profile', label: 'Profile Settings', icon: User },
 ]
@@ -57,6 +58,7 @@ export function AdminShell({
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 md:hidden motion-safe:animate-fade-in"
+          aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -73,14 +75,14 @@ export function AdminShell({
             <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/20 bg-white">
               <Image
                 src={dgLogo}
-                alt="DGG-Workspace logo"
+                alt="DGG logo"
                 width={40}
                 height={40}
                 className="h-full w-full object-contain"
                 priority
               />
             </div>
-            <h1 className="text-lg font-bold truncate">DGG-Workspace</h1>
+            <h1 className="text-lg font-bold truncate">DGG Workspace</h1>
           </div>
           <button
             className="md:hidden rounded-md p-2 hover:bg-white/10 transition-colors"
@@ -92,7 +94,7 @@ export function AdminShell({
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-4">
+        <nav className="flex-1 px-4 overflow-y-auto" aria-label="Admin navigation">
           <ul className="space-y-2">
             {navItems.map(({ href, label, icon: Icon }) => {
               const isActive = pathname === href
@@ -100,6 +102,7 @@ export function AdminShell({
                 <li key={href}>
                   <Link
                     href={href}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center px-4 py-2 rounded transition-colors ${
                       isActive ? 'bg-brand-gold text-brand-purple' : 'hover:bg-white/10'

@@ -135,6 +135,7 @@ export default function TeamManagementPage() {
   })
   const [message, setMessage] = useState('')
   const [isSendingMessage, setIsSendingMessage] = useState(false)
+  const [messageError, setMessageError] = useState<string | null>(null)
 
   // Assign task panel state
   const [assignPanel, setAssignPanel] = useState<{ open: boolean; worker: WorkerStats | null }>({
@@ -212,13 +213,22 @@ export default function TeamManagementPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setIsSendingMessage(false); return }
 
-    await supabase.from('messages').insert({
-      room_id: 'General',
-      sender_id: user.id,
-      content: `@${messageDialog.worker.full_name}: ${message.trim()}`,
+    // Private message to this staff member, delivered as an in-app notification from "Admin".
+    const { error } = await supabase.from('notifications').insert({
+      user_id: messageDialog.worker.id,
+      type: 'message',
+      title: 'Message from Admin',
+      message: message.trim(),
+      link: '/notifications',
+      is_read: false,
     })
 
     setIsSendingMessage(false)
+    if (error) {
+      setMessageError('Message not sent. Please try again.')
+      return
+    }
+    setMessageError(null)
     setMessageDialog({ open: false, worker: null })
     setMessage('')
   }
@@ -844,7 +854,7 @@ export default function TeamManagementPage() {
       {/* ─── Quick Message Dialog ─── */}
       <Dialog
         open={messageDialog.open}
-        onOpenChange={(open) => setMessageDialog({ open, worker: open ? messageDialog.worker : null })}
+        onOpenChange={(open) => { setMessageError(null); setMessageDialog({ open, worker: open ? messageDialog.worker : null }) }}
       >
         <DialogContent>
           <DialogHeader>
@@ -860,7 +870,9 @@ export default function TeamManagementPage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             className="min-h-28 resize-none"
+            aria-label="Message"
           />
+          {messageError && <p role="alert" className="text-sm text-red-600">{messageError}</p>}
           <DialogFooter>
             <Button
               onClick={() => setMessageDialog({ open: false, worker: null })}

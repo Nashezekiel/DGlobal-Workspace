@@ -54,7 +54,7 @@ function DroppableColumn({
   id: string
   column: typeof COLUMNS[number]
   colTasks: Task[]
-  updateTaskStatus: (taskId: string, status: Task['status']) => void
+  updateTaskStatus: (taskId: string, status: Task['status']) => void | Promise<boolean>
 }) {
   const { setNodeRef } = useDroppable({ id })
 
@@ -105,6 +105,8 @@ export default function MyTasksPage() {
   const [priorityFilter, setPriorityFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all')
   const [activeTask, setActiveTask] = useState<Task | null>(null)
   const [submittingTask, setSubmittingTask] = useState<Task | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -117,11 +119,17 @@ export default function MyTasksPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { setLoading(false); return }
 
-      const { data: tasksData } = await supabase
+      const { data: tasksData, error: tasksError } = await supabase
         .from('tasks')
         .select('*')
         .or(`assigned_to.eq.${user.id},and(assigned_role.eq.worker,assigned_to.is.null)`)
         .order('created_at', { ascending: false })
+
+      if (tasksError) {
+        setLoadError(true)
+        setLoading(false)
+        return
+      }
 
       const { data: submissionsData } = await supabase
         .from('submissions')
@@ -137,10 +145,12 @@ export default function MyTasksPage() {
           }
         })
 
+      // Only attach the latest rejection feedback to tasks that are *currently* rejected.
+      // (Previously any old rejection forced the task back into the Rejected column.)
       const hydrated = ((tasksData || []) as Task[]).map(task => {
         const feedback = feedbackMap.get(task.id)
-        if (feedback && task.status !== 'completed') {
-          return { ...task, status: 'rejected' as const, admin_feedback: feedback }
+        if (task.status === 'rejected' && feedback && !task.admin_feedback) {
+          return { ...task, admin_feedback: feedback }
         }
         return task
       })
@@ -152,7 +162,15 @@ export default function MyTasksPage() {
     fetchTasks()
   }, [])
 
-  const updateTaskStatus = useCallback(async (taskId: string, status: Task['status']) => {
+  const updateTaskStatus = useCallback(async (taskId: string, status: Task['status']): Promise<boolean> => {
+    setActionError(null)
+    // 'under_review' is only reached through TaskSubmissionDialog, which already saved
+    // the submission, moved the task and alerted Admin. Just reflect it locally.
+    if (status === 'under_review') {
+      setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status } : t))
+      return true
+    }
+
     const { error } = await supabase
       .from('tasks')
       .update({ status, updated_at: new Date().toISOString() })
@@ -160,37 +178,13 @@ export default function MyTasksPage() {
 
     if (error) {
       console.error('Error updating task status:', error)
-      alert(`Failed to update task status: ${error.message || 'Unknown error'}.\n\nIf you are moving to Achieved, please make sure the Supabase "status" column constraint allows 'achieved'.`)
-      return
+      setActionError(`Couldn't update the task: ${error.message || 'unknown error'}. Please try again.`)
+      return false
     }
 
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status } : t))
-
-    // Notify admin when task is submitted for review
-    if (status === 'under_review') {
-      const { data: { user } } = await supabase.auth.getUser()
-      const task = tasks.find(t => t.id === taskId)
-      if (user && task) {
-        const { data: admins } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('role', 'admin')
-
-        if (admins && admins.length > 0) {
-          await supabase.from('notifications').insert(
-            admins.map((admin: { id: string }) => ({
-              user_id: admin.id,
-              type: 'submission',
-              title: 'Task Submitted for Review',
-              message: `"${task.title}" has been submitted for your review.`,
-              link: '/admin/tasks/review',
-              is_read: false,
-            }))
-          )
-        }
-      }
-    }
-  }, [tasks])
+    return true
+  }, [])
 
   const handleDragStart = (event: DragStartEvent) => {
     const task = tasks.find(t => t.id === event.active.id)
@@ -226,8 +220,10 @@ export default function MyTasksPage() {
       return
     }
 
-    // Otherwise, persist the new status to the database
-    updateTaskStatus(taskId, currentUiStatus)
+    // Otherwise, persist the new status to the database (and undo the move if it fails)
+    updateTaskStatus(taskId, currentUiStatus).then(ok => {
+      if (!ok) setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: originalTask.status } : t))
+    })
   }
 
   const handleDragOver = (event: DragOverEvent) => {
@@ -294,7 +290,17 @@ export default function MyTasksPage() {
         </div>
       </div>
 
-      {loading ? (
+      {actionError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {actionError}
+        </div>
+      )}
+
+      {loadError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-10 text-center text-sm text-red-700">
+          We couldn&apos;t load your tasks. Please refresh the page.
+        </div>
+      ) : loading ? (
         <div className="flex items-center gap-2 text-gray-500 py-12 justify-center">
           <Loader2 className="h-5 w-5 animate-spin" />
           <span>Loading your tasks...</span>

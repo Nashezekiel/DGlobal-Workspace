@@ -18,8 +18,10 @@ const config: Config = {
         dggDark: '#07020d',
       },
       fontFamily: {
-        jakarta: ['Plus Jakarta Sans', 'sans-serif'],
-        grotesk: ['Space Grotesk', 'monospace'],
+        // Brand font is Inter everywhere (loaded in app/layout.tsx).
+        sans: ['var(--font-inter)', 'Inter', 'system-ui', 'sans-serif'],
+        jakarta: ['var(--font-inter)', 'Inter', 'sans-serif'],
+        grotesk: ['var(--font-inter)', 'Inter', 'sans-serif'],
       },
     },
   },

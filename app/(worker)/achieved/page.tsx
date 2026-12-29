@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { parseSubmissionContent } from '@/lib/submission'
 import { Task } from '@/types'
 import { PageHeader } from '@/components/PageHeader'
 import { Input } from '@/components/ui/input'
@@ -38,16 +39,6 @@ const PRIORITY_STYLES: Record<Task['priority'], string> = {
 
 interface ArchivedTask extends Task {
   submission?: { content: string; submitted_at: string } | null
-}
-
-function parseSubmissionContent(content: string): { note?: string; link?: string; image?: string } {
-  try {
-    const parsed = JSON.parse(content)
-    if (typeof parsed === 'object' && parsed !== null) return parsed
-  } catch {
-    // plain text
-  }
-  return { note: content }
 }
 
 export default function WorkerArchivedPage() {
@@ -306,6 +297,7 @@ export default function WorkerArchivedPage() {
                       {proof.image && (
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Proof Image</p>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- proof images are data: URLs */}
                           <img src={proof.image} alt="Submission proof"
                             className="rounded-md border max-h-56 object-contain w-full" />
                         </div>

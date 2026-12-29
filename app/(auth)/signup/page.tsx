@@ -34,7 +34,10 @@ function RoleDropdown({ value, onChange }: { value: string; onChange: (v: string
     <div ref={ref} className="relative w-full" id="reg-role">
       {/* Trigger button */}
       <button
+        id="reg-role-button"
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => setOpen(v => !v)}
         className={`input-glass w-full h-12 px-4 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 text-left focus:outline-none ${
           open ? 'border-dggYellow shadow-[0_0_0_1px_#F2B42C44]' : ''
@@ -79,13 +82,12 @@ function RoleDropdown({ value, onChange }: { value: string; onChange: (v: string
 function useLiveClock() {
   const [time, setTime] = useState({ clock: '00:00:00 WAT', date: '' })
   useEffect(() => {
+    // Always show Lagos time (WAT), whatever the viewer's own time zone is.
+    const clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    const dateFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Lagos', month: 'short', day: 'numeric', year: 'numeric' })
     const tick = () => {
       const now = new Date()
-      const h = String(now.getHours()).padStart(2, '0')
-      const m = String(now.getMinutes()).padStart(2, '0')
-      const s = String(now.getSeconds()).padStart(2, '0')
-      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      setTime({ clock: `${h}:${m}:${s} WAT`, date: dateStr })
+      setTime({ clock: `${clockFmt.format(now)} WAT`, date: dateFmt.format(now) })
     }
     tick()
     const id = setInterval(tick, 1000)
@@ -128,7 +130,6 @@ function HudHeader() {
       <div className="flex items-center justify-center gap-2 sm:gap-3 pointer-events-auto w-full md:w-auto">
         <div className="bg-black/50 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md text-left">
           <p className="text-[9px] font-black tracking-wider text-dggYellow uppercase leading-none">Lagos, NG</p>
-          <p className="text-[9px] font-grotesk text-white/50 mt-1">29°C · Scattered</p>
         </div>
         <div className="bg-black/50 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md flex flex-col justify-center text-right min-w-[125px] sm:min-w-[140px] h-[38px]">
           <span className="text-[11px] sm:text-xs font-grotesk font-bold text-white tracking-wide leading-none">{clock}</span>
@@ -166,8 +167,8 @@ function StepLabel({ current, total }: { current: number; total: number }) {
 }
 
 /* ─── Input wrapper ─────────────────────────────────────────────────── */
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return <label className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2 pl-1">{children}</label>
+function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+  return <label htmlFor={htmlFor} className="block text-[10px] font-black uppercase tracking-wider text-white/70 mb-2 pl-1">{children}</label>
 }
 
 /* ─── Main Page ─────────────────────────────────────────────────────── */
@@ -230,11 +231,13 @@ export default function SignupPage() {
       if (signupError) { setError(signupError.message); setIsLoading(false); return }
       if (!data.user?.id) { setError('Account created but no user ID returned.'); setIsLoading(false); return }
 
-      await supabase.from('profiles').update({
+      const { error: profileError } = await supabase.from('profiles').update({
         phone: phoneNumber.trim(),
         location: location.trim(),
         job_role: jobRole,
       }).eq('id', data.user.id)
+      // The account exists either way; extra details can be added later from Profile.
+      if (profileError) console.warn('Signup: could not save extra profile details')
 
       await supabase.auth.signOut()
       setSuccess(true)
@@ -251,7 +254,7 @@ export default function SignupPage() {
   return (
     <div
       className="min-h-screen text-white overflow-y-auto lg:overflow-hidden flex items-center justify-center relative p-4 pb-28 pt-28 lg:py-4 selection:bg-dggYellow selection:text-dggPurple"
-      style={{ backgroundColor: '#07020d', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+      style={{ backgroundColor: '#07020d' }}
     >
       <VideoBackground />
       <HudHeader />
@@ -297,7 +300,7 @@ export default function SignupPage() {
                 {/* Step 0: Full Name */}
                 {step === 0 && (
                   <div className="text-left">
-                    <FieldLabel>Full Name *</FieldLabel>
+                    <FieldLabel htmlFor="reg-name">Full Name *</FieldLabel>
                     <input
                       id="reg-name"
                       type="text"
@@ -313,7 +316,7 @@ export default function SignupPage() {
                 {/* Step 1: Email */}
                 {step === 1 && (
                   <div className="text-left">
-                    <FieldLabel>Email Address *</FieldLabel>
+                    <FieldLabel htmlFor="reg-email">Email Address *</FieldLabel>
                     <input
                       id="reg-email"
                       type="email"
@@ -330,7 +333,7 @@ export default function SignupPage() {
                 {step === 2 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                     <div>
-                      <FieldLabel>Phone Number</FieldLabel>
+                      <FieldLabel htmlFor="reg-phone">Phone Number</FieldLabel>
                       <input
                         id="reg-phone"
                         type="tel"
@@ -341,7 +344,7 @@ export default function SignupPage() {
                       />
                     </div>
                     <div>
-                      <FieldLabel>Location</FieldLabel>
+                      <FieldLabel htmlFor="reg-location">Location</FieldLabel>
                       <input
                         id="reg-location"
                         type="text"
@@ -357,7 +360,7 @@ export default function SignupPage() {
                 {/* Step 3: Role */}
                 {step === 3 && (
                   <div className="text-left">
-                    <FieldLabel>Select Your Workspace Role *</FieldLabel>
+                    <FieldLabel htmlFor="reg-role-button">Select Your Workspace Role *</FieldLabel>
                     <RoleDropdown value={jobRole} onChange={setJobRole} />
                   </div>
                 )}
@@ -366,7 +369,7 @@ export default function SignupPage() {
                 {step === 4 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                     <div>
-                      <FieldLabel>Password *</FieldLabel>
+                      <FieldLabel htmlFor="reg-password">Password *</FieldLabel>
                       <div className="relative">
                         <input
                           id="reg-password"
@@ -376,13 +379,13 @@ export default function SignupPage() {
                           onChange={e => setPassword(e.target.value)}
                           className="input-glass w-full h-12 px-4 pr-10 rounded-xl text-xs font-semibold"
                         />
-                        <button type="button" onClick={() => setShowPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors focus:outline-none">
+                        <button type="button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors focus:outline-none">
                           {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
                         </button>
                       </div>
                     </div>
                     <div>
-                      <FieldLabel>Repeat Password *</FieldLabel>
+                      <FieldLabel htmlFor="reg-confirm-password">Repeat Password *</FieldLabel>
                       <div className="relative">
                         <input
                           id="reg-confirm-password"
@@ -392,7 +395,7 @@ export default function SignupPage() {
                           onChange={e => setConfirmPassword(e.target.value)}
                           className={`input-glass w-full h-12 px-4 pr-10 rounded-xl text-xs font-semibold ${confirmPassword && password !== confirmPassword ? 'border-red-400/70' : ''}`}
                         />
-                        <button type="button" onClick={() => setShowConfirmPassword(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors focus:outline-none">
+                        <button type="button" onClick={() => setShowConfirmPassword(v => !v)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors focus:outline-none">
                           {showConfirmPassword ? <EyeOff size={13} /> : <Eye size={13} />}
                         </button>
                       </div>

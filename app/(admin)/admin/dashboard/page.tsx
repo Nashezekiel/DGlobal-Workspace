@@ -7,6 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TaskWithProfile } from '@/types'
+import { rethrowIfNextError } from '@/lib/next-errors'
+
+// Always render per request (uses the signed-in user's cookies).
+export const revalidate = 0
 
 // Dynamic imports to defer loading of heavy components
 const StatusCard = dynamic(() => import('@/components/StatusCard').then(mod => ({ default: mod.StatusCard })), {
@@ -43,6 +47,7 @@ export default async function AdminDashboardPage() {
       pendingApprovalsResult,
       recentPendingSubmissionsResult,
       recentTasksResult,
+      totalTasksResult,
     ] = await Promise.all([
       supabase
         .from('submissions')
@@ -72,7 +77,11 @@ export default async function AdminDashboardPage() {
       supabase
         .from('tasks')
         .select('id,title,priority,status,due_date,created_at,assigned_to,profiles!assigned_to(full_name)')
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .limit(10),
+      supabase
+        .from('tasks')
+        .select('id', { count: 'exact', head: true }),
     ])
 
     const outreach = outreachResult.count || 0
@@ -82,7 +91,7 @@ export default async function AdminDashboardPage() {
     const pendingApprovals = pendingApprovalsResult.count || 0
 
     // Calculate additional metrics
-    const totalTasks = completions + pending + outreach
+    const totalTasks = totalTasksResult.count || 0
     const completionRate = totalTasks > 0 ? Math.round((completions / totalTasks) * 100) : 0
 
     const recentPendingSubmissions = (recentPendingSubmissionsResult.data || []) as Array<{
@@ -165,7 +174,7 @@ export default async function AdminDashboardPage() {
               </Button>
 
               <Button asChild variant="outline" className="w-full justify-between">
-                <Link href="/admin/review">
+                <Link href="/admin/tasks/review">
                   <span className="flex items-center gap-2">
                     <ClipboardList className="h-4 w-4" />
                     Review submissions
@@ -201,7 +210,7 @@ export default async function AdminDashboardPage() {
               <CardTitle className="flex items-center justify-between">
                 <span>Pending review (latest 5)</span>
                 <Button asChild variant="ghost" size="sm">
-                  <Link href="/admin/review">Open queue</Link>
+                  <Link href="/admin/tasks/review">Open queue</Link>
                 </Button>
               </CardTitle>
             </CardHeader>
@@ -355,6 +364,7 @@ export default async function AdminDashboardPage() {
       </div>
     )
   } catch (error) {
+    rethrowIfNextError(error)
     console.error('Admin dashboard error:', error)
     // Only redirect if it's clearly an auth error, not a transient network issue
     const errMsg = (error as Error)?.message || ''

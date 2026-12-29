@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { parseSubmissionContent } from '@/lib/submission'
 import { Task } from '@/types'
 import { PageHeader } from '@/components/PageHeader'
 import { Input } from '@/components/ui/input'
@@ -43,16 +44,6 @@ interface ArchivedTask extends Task {
     submitted_at: string
     worker_id: string
   } | null
-}
-
-function parseSubmissionContent(content: string): { note?: string; link?: string; image?: string } {
-  try {
-    const parsed = JSON.parse(content)
-    if (typeof parsed === 'object' && parsed !== null) return parsed
-  } catch {
-    // plain text
-  }
-  return { note: content }
 }
 
 export default function AdminArchivedPage() {
@@ -384,6 +375,7 @@ export default function AdminArchivedPage() {
                       {proof.image && (
                         <div>
                           <p className="text-xs text-gray-500 mb-1">Proof Image</p>
+                          {/* eslint-disable-next-line @next/next/no-img-element -- proof images are data: URLs */}
                           <img
                             src={proof.image}
                             alt="Submission proof"

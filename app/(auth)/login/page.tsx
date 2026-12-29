@@ -52,13 +52,12 @@ const WORKFLOW_CONTENT = [
 function useLiveClock() {
   const [time, setTime] = useState({ clock: '00:00:00 WAT', date: '' })
   useEffect(() => {
+    // Always show Lagos time (WAT), whatever the viewer's own time zone is.
+    const clockFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    const dateFmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Lagos', month: 'short', day: 'numeric', year: 'numeric' })
     const tick = () => {
       const now = new Date()
-      const h = String(now.getHours()).padStart(2, '0')
-      const m = String(now.getMinutes()).padStart(2, '0')
-      const s = String(now.getSeconds()).padStart(2, '0')
-      const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      setTime({ clock: `${h}:${m}:${s} WAT`, date: dateStr })
+      setTime({ clock: `${clockFmt.format(now)} WAT`, date: dateFmt.format(now) })
     }
     tick()
     const id = setInterval(tick, 1000)
@@ -95,13 +94,12 @@ function HudHeader() {
     <header className="absolute top-0 inset-x-0 z-20 p-4 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-3 pointer-events-none w-full">
       <div className="bg-black/50 border border-white/10 px-4 py-2 rounded-2xl backdrop-blur-md flex items-center h-8 pointer-events-auto">
         <span className="text-[10px] font-grotesk font-bold text-white tracking-widest uppercase flex items-center">
-          <span className="typewriter-text">DGG-WorkSpace Ecosystem...</span>
+          <span className="typewriter-text">DGG Workspace...</span>
         </span>
       </div>
       <div className="flex items-center justify-center gap-2 sm:gap-3 pointer-events-auto w-full md:w-auto">
         <div className="bg-black/50 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md text-left">
           <p className="text-[9px] font-black tracking-wider text-dggYellow uppercase leading-none">Lagos, NG</p>
-          <p className="text-[9px] font-grotesk text-white/50 mt-1">29°C · Scattered</p>
         </div>
         <div className="bg-black/50 border border-white/10 px-3 sm:px-4 py-1.5 rounded-xl backdrop-blur-md flex flex-col justify-center text-right min-w-[125px] sm:min-w-[140px] h-[38px]">
           <span className="text-[11px] sm:text-xs font-grotesk font-bold text-white tracking-wide leading-none">{clock}</span>
@@ -144,13 +142,13 @@ function InfoModal({ open, type, onClose }: { open: boolean; type: 'terms' | 'wo
   const isTerms = type === 'terms'
   return (
     <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${open ? '' : 'hidden'}`}>
-      <div onClick={onClose} className="absolute inset-0 bg-dggDark/80 backdrop-blur-md cursor-pointer" />
-      <div className="modal-zoom relative w-full md:w-[40%] bg-white text-slate-900 border border-neutral-200 rounded-[2.5rem] p-6 sm:p-8 shadow-[0_60px_120px_rgba(0,0,0,0.7)] flex flex-col h-[75vh] max-h-[600px] z-10 overflow-hidden">
+      <div onClick={onClose} aria-hidden="true" className="absolute inset-0 bg-dggDark/80 backdrop-blur-md cursor-pointer" />
+      <div role="dialog" aria-modal="true" aria-label={isTerms ? 'Terms and conditions' : 'How it works'} className="modal-zoom relative w-full md:w-[40%] bg-white text-slate-900 border border-neutral-200 rounded-[2.5rem] p-6 sm:p-8 shadow-[0_60px_120px_rgba(0,0,0,0.7)] flex flex-col h-[75vh] max-h-[600px] z-10 overflow-hidden">
         <div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 flex-shrink-0">
           <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-dggPurple">
             {isTerms ? 'Internal Code of Conduct (T&C)' : 'Interactive Operational Guide'}
           </h3>
-          <button onClick={onClose} className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-red-500 transition-colors flex items-center justify-center text-xs font-black focus:outline-none cursor-pointer border-0">✕</button>
+          <button onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-red-500 transition-colors flex items-center justify-center text-xs font-black focus:outline-none cursor-pointer border-0">✕</button>
         </div>
         <div className="py-4 overflow-y-auto text-xs text-slate-600 leading-relaxed font-medium flex-grow pr-1 space-y-4">
           {isTerms
@@ -252,7 +250,7 @@ export default function LoginPage() {
   return (
     <div
       className="min-h-screen text-white overflow-y-auto lg:overflow-hidden flex items-center justify-center relative p-4 pb-32 pt-28 lg:py-4 selection:bg-dggYellow selection:text-dggPurple"
-      style={{ backgroundColor: '#07020d', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+      style={{ backgroundColor: '#07020d' }}
     >
       {/* Background video */}
       <VideoBackground />
@@ -269,7 +267,7 @@ export default function LoginPage() {
             <Image src={dgLogo} alt="DGG logo" width={48} height={48} className="h-full w-full object-contain" priority />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">
-            Welcome to DGG-Workspace
+            Welcome to DGG Workspace
           </h1>
           <p className="text-xs text-white/60 mt-2">Sign in to access your workspace</p>
         </div>
@@ -289,7 +287,7 @@ export default function LoginPage() {
 
               {/* Email */}
               <div className="text-left">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5 pl-1">
+                <label htmlFor="login-email" className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5 pl-1">
                   Email Address
                 </label>
                 <div className="relative">
@@ -297,6 +295,7 @@ export default function LoginPage() {
                   <input
                     id="login-email"
                     type="email"
+                    autoComplete="email"
                     required
                     placeholder="Enter email"
                     value={email}
@@ -308,7 +307,7 @@ export default function LoginPage() {
 
               {/* Password */}
               <div className="text-left">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5 pl-1">
+                <label htmlFor="login-password" className="block text-[10px] font-bold uppercase tracking-wider text-white/70 mb-1.5 pl-1">
                   Password
                 </label>
                 <div className="relative">
@@ -316,6 +315,7 @@ export default function LoginPage() {
                   <input
                     id="login-password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     required
                     placeholder="••••••••"
                     value={password}
@@ -325,6 +325,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white/80 transition-colors focus:outline-none"
                   >
                     {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -334,7 +335,7 @@ export default function LoginPage() {
 
               {/* Error */}
               {error && (
-                <div className="bg-red-500/20 border border-red-500/30 text-red-300 px-4 py-2.5 rounded-xl text-xs font-medium">
+                <div role="alert" className="bg-red-500/20 border border-red-500/30 text-red-300 px-4 py-2.5 rounded-xl text-xs font-medium">
                   {error}
                 </div>
               )}
@@ -343,7 +344,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:opacity-95 shadow-md transition-all mt-2 cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full h-12 bg-dggPurple ring-1 ring-dggYellow/40 hover:ring-dggYellow text-white font-black text-xs uppercase tracking-widest rounded-xl hover:opacity-95 shadow-md transition-all mt-2 cursor-pointer select-none disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <span className="flex items-center justify-center gap-2">
@@ -374,6 +375,7 @@ export default function LoginPage() {
           <DialogHeader>
             <button
               onClick={() => { setShowPendingModal(false); supabase.auth.signOut() }}
+              aria-label="Close and sign out"
               className="absolute right-4 top-4 rounded-full w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-red-500 transition-colors focus:outline-none"
             >
               <X className="h-4 w-4" />

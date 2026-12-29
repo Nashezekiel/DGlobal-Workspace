@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Badge } from '@/components/ui/badge'
 import { Notification } from '@/types'
 import { supabase } from '@/lib/supabase/client'
-import { playNotificationSound, requestNotificationPermission } from '@/components/NotificationSimulator'
+import { playNotificationSound, requestNotificationPermission } from '@/components/notification-sound'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
 export function NotificationBell() {

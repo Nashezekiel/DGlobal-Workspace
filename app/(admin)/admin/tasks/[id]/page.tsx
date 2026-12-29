@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { supabase } from '@/lib/supabase/client'
+import { parseSubmissionContent } from '@/lib/submission'
 
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -31,17 +32,13 @@ import {
 } from '@/components/ui/select'
 import { CalendarClock, Flag, Sparkles, Users, ArrowLeft, Edit2, Trash2, Link as LinkIcon, Image as ImageIcon, FileText, ExternalLink, ChevronDown, ChevronUp, Paperclip } from 'lucide-react'
 import { ImageLightbox } from '@/components/ImageLightbox'
+import { useActionDialog } from '@/components/ActionDialog'
 
 // ─── Collapsible evidence block (used inside the Submissions card) ────────────
 function SubmissionEvidenceToggle({ content: raw }: { content: string }) {
   const [open, setOpen] = React.useState(false)
 
-  let parsed: { note?: string; link?: string; image?: string } = {}
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    parsed = { note: raw }
-  }
+  const parsed = parseSubmissionContent(raw)
 
   const hasEvidence = parsed.note || parsed.link || parsed.image
   if (!hasEvidence) return <p className="text-xs text-gray-400 italic">No evidence attached.</p>
@@ -142,6 +139,7 @@ export default function TaskDetailPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const { confirm, dialog } = useActionDialog()
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -158,6 +156,8 @@ export default function TaskDetailPage() {
 
   useEffect(() => {
     fetchTaskAndWorkers()
+    // fetchTaskAndWorkers only depends on taskId; re-run when it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId])
 
   const fetchTaskAndWorkers = async () => {
@@ -245,9 +245,13 @@ export default function TaskDetailPage() {
   }
 
   const handleDelete = async () => {
-    if (!confirm('Are you sure you want to delete this task? This action cannot be undone.')) {
-      return
-    }
+    const ok = await confirm({
+      title: 'Delete this task?',
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete task',
+      destructive: true,
+    })
+    if (!ok) return
 
     const { error } = await supabase
       .from('tasks')
@@ -255,9 +259,9 @@ export default function TaskDetailPage() {
       .eq('id', taskId)
 
     if (!error) {
-      router.push('/admin/tasks')
+      router.push('/admin/tasks/status')
     } else {
-      alert('Failed to delete task. Please try again.')
+      setStatusMessage({ type: 'error', text: 'Failed to delete task. Please try again.' })
     }
   }
 
@@ -311,6 +315,7 @@ export default function TaskDetailPage() {
 
   return (
     <div className="space-y-6">
+      {dialog}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0 flex-1">
           <PageHeader 

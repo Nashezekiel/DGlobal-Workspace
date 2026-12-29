@@ -6,11 +6,13 @@ import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Send, Hash, Users, MoreVertical, Plus, Trash2, Reply, X } from 'lucide-react'
+import { Send, Hash, Plus, Trash2, Reply, X } from 'lucide-react'
 import { Room } from '@/types'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js'
+import { displayName } from '@/lib/display-name'
+import { useActionDialog } from '@/components/ActionDialog'
 
 interface Message {
   id: string
@@ -18,11 +20,11 @@ interface Message {
   sender_id: string
   content: string
   created_at: string
-  profiles: { full_name: string }
+  profiles: { full_name: string; role?: string | null } | null
   reply_to_id?: string | null
   replied_to?: {
     content: string
-    profiles: { full_name: string }
+    profiles: { full_name: string; role?: string | null } | null
   } | null
 }
 
@@ -36,6 +38,9 @@ export default function MessagesPage() {
   const [newRoomName, setNewRoomName] = useState('')
   const [newRoomDescription, setNewRoomDescription] = useState('')
   const [currentUserId, setCurrentUserId] = useState<string>('')
+  const [roomsError, setRoomsError] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
+  const { confirm, dialog } = useActionDialog()
   const [replyingTo, setReplyingTo] = useState<Message | null>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -71,10 +76,10 @@ export default function MessagesPage() {
           .from('messages')
           .select(`
             *,
-            profiles(full_name),
+            profiles(full_name, role),
             replied_to:messages!reply_to_id(
               content,
-              profiles(full_name)
+              profiles(full_name, role)
             )
           `)
           .eq('room_id', selectedRoom)
@@ -94,10 +99,10 @@ export default function MessagesPage() {
               .from('messages')
               .select(`
                 *,
-                profiles(full_name),
+                profiles(full_name, role),
                 replied_to:messages!reply_to_id(
                   content,
-                  profiles(full_name)
+                  profiles(full_name, role)
                 )
               `)
               .eq('id', payload.new.id)
@@ -129,35 +134,18 @@ export default function MessagesPage() {
 
       if (error) {
         console.error('Error fetching rooms:', error)
-        // Fallback to hardcoded rooms
-        const fallbackRooms: Room[] = [
-          { id: 'room-1', name: 'General', description: 'General team discussions', created_at: new Date().toISOString(), created_by: 'admin-1' },
-          { id: 'room-2', name: 'Announcements', description: 'Important updates and news', created_at: new Date().toISOString(), created_by: 'admin-1' },
-          { id: 'room-3', name: 'Project Alpha', description: 'Project-specific discussions', created_at: new Date().toISOString(), created_by: 'admin-1' },
-        ]
-        setRooms(fallbackRooms)
-        if (!selectedRoom) {
-          setSelectedRoom(fallbackRooms[0].id)
-        }
+        setRoomsError(true)
         return
       }
 
+      setRoomsError(false)
       setRooms(data || [])
       if (data && data.length > 0 && !selectedRoom) {
         setSelectedRoom(data[0].id)
       }
     } catch (err) {
       console.error('Error in fetchRooms:', err)
-      // Fallback to hardcoded rooms
-      const fallbackRooms: Room[] = [
-        { id: 'room-1', name: 'General', description: 'General team discussions', created_at: new Date().toISOString(), created_by: 'admin-1' },
-        { id: 'room-2', name: 'Announcements', description: 'Important updates and news', created_at: new Date().toISOString(), created_by: 'admin-1' },
-        { id: 'room-3', name: 'Project Alpha', description: 'Project-specific discussions', created_at: new Date().toISOString(), created_by: 'admin-1' },
-      ]
-      setRooms(fallbackRooms)
-      if (!selectedRoom) {
-        setSelectedRoom(fallbackRooms[0].id)
-      }
+      setRoomsError(true)
     }
   }
 
@@ -166,12 +154,13 @@ export default function MessagesPage() {
   }, [messages])
 
   const handleSend = async () => {
-    if (!newMessage.trim()) return
+    if (!newMessage.trim() || !selectedRoom) return
+    setSendError(null)
 
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
 
-    await supabase
+    const { error } = await supabase
       .from('messages')
       .insert({
         room_id: selectedRoom,
@@ -179,6 +168,11 @@ export default function MessagesPage() {
         content: newMessage.trim(),
         reply_to_id: replyingTo?.id || null
       })
+
+    if (error) {
+      setSendError('Message not sent. Please try again.')
+      return
+    }
 
     setNewMessage('')
     setReplyingTo(null)
@@ -219,7 +213,14 @@ export default function MessagesPage() {
   }
 
   const handleDeleteRoom = async (roomId: string) => {
-    if (!confirm('Are you sure you want to delete this room? This will also delete all messages in this room.')) return
+    if (!isAdmin) return
+    const ok = await confirm({
+      title: 'Delete this room?',
+      message: 'This also deletes every message in the room. It cannot be undone.',
+      confirmLabel: 'Delete room',
+      destructive: true,
+    })
+    if (!ok) return
 
     const { error: messagesError } = await supabase
       .from('messages')
@@ -244,7 +245,13 @@ export default function MessagesPage() {
 
   return (
     <div className="space-y-6">
+      {dialog}
       <PageHeader title="Messages" subtitle="Team communication and collaboration" />
+      {roomsError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          We couldn&apos;t load chat rooms. Please refresh the page.
+        </div>
+      )}
 
       <div className="flex flex-col md:flex-row gap-4">
         {/* Sidebar */}
@@ -330,7 +337,8 @@ export default function MessagesPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 opacity-0 group-hover:opacity-100"
+                      className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                      aria-label={`Delete room ${room.name}`}
                       onClick={() => handleDeleteRoom(room.id)}
                     >
                       <Trash2 className="h-4 w-4 text-red-500" />
@@ -338,12 +346,6 @@ export default function MessagesPage() {
                   )}
                 </div>
               ))}
-            </div>
-          </CardContent>
-          <CardContent className="p-4 border-t">
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <Users className="h-4 w-4" />
-              <span>12 members online</span>
             </div>
           </CardContent>
         </Card>
@@ -362,9 +364,6 @@ export default function MessagesPage() {
                   <p className="text-xs text-gray-500">{selectedRoomData?.description}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="icon">
-                <MoreVertical className="h-5 w-5" />
-              </Button>
             </div>
 
             {/* Messages */}
@@ -393,13 +392,13 @@ export default function MessagesPage() {
                       )}
                       <div className={`flex items-start gap-2 group ${message.sender_id === currentUserId ? 'flex-row-reverse' : ''}`}>
                         <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-white font-medium text-sm mt-1 shadow-sm ${message.sender_id === currentUserId ? 'bg-purple-600' : 'bg-gradient-to-br from-blue-500 to-indigo-500'}`}>
-                          {message.profiles?.full_name?.charAt(0) || 'U'}
+                          {displayName(message.profiles, 'U').charAt(0)}
                         </div>
                         
                         <div className={`flex flex-col max-w-[75%] ${message.sender_id === currentUserId ? 'items-end' : 'items-start'}`}>
                           <div className={`flex items-center gap-2 mb-1 ${message.sender_id === currentUserId ? 'flex-row-reverse' : ''}`}>
                             <span className="font-medium text-xs text-gray-500">
-                              {message.sender_id === currentUserId ? 'You' : (message.profiles?.full_name || 'Unknown')}
+                              {message.sender_id === currentUserId ? 'You' : displayName(message.profiles)}
                             </span>
                             <span className="text-[10px] text-gray-400">
                               {formatTime(message.created_at)}
@@ -419,7 +418,7 @@ export default function MessagesPage() {
                                   : 'bg-gray-50 border-purple-500 text-gray-600'
                               }`}>
                                 <span className="font-semibold block mb-0.5">
-                                  {message.replied_to.profiles?.full_name || 'Unknown'}
+                                  {displayName(message.replied_to.profiles)}
                                 </span>
                                 <span className="truncate block max-w-xs">{message.replied_to.content}</span>
                               </div>
@@ -435,6 +434,7 @@ export default function MessagesPage() {
                             variant="ghost" 
                             size="icon" 
                             className="h-8 w-8 text-gray-400 hover:text-purple-600 hover:bg-purple-50"
+                            aria-label="Reply to this message"
                             onClick={() => setReplyingTo(message)}
                           >
                             <Reply className="h-4 w-4" />
@@ -454,27 +454,31 @@ export default function MessagesPage() {
                 <div className="flex items-center justify-between px-4 py-3 bg-purple-50/50 border-b border-purple-100">
                   <div className="flex-1 border-l-2 border-purple-500 pl-3">
                     <div className="text-xs font-semibold text-purple-700 mb-0.5">
-                      Replying to {replyingTo.profiles?.full_name || 'Unknown'}
+                      Replying to {displayName(replyingTo.profiles)}
                     </div>
                     <div className="text-sm text-gray-600 truncate max-w-md">
                       {replyingTo.content}
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-6 w-6 text-gray-500 hover:text-gray-700" onClick={() => setReplyingTo(null)}>
+                  <Button variant="ghost" size="icon" className="h-6 w-6 text-gray-500 hover:text-gray-700" aria-label="Cancel reply" onClick={() => setReplyingTo(null)}>
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
               )}
               
+              {sendError && (
+                <p role="alert" className="px-4 pt-2 text-xs text-red-600">{sendError}</p>
+              )}
               <div className="flex gap-2">
                 <Input
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && handleSend()}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                   placeholder="Type a message..."
+                  aria-label="Message"
                   className="flex-1"
                 />
-                <Button onClick={handleSend} disabled={!newMessage.trim()}>
+                <Button onClick={handleSend} disabled={!newMessage.trim() || !selectedRoom} aria-label="Send message">
                   <Send className="h-4 w-4" />
                 </Button>
               </div>

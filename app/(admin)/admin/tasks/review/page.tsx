@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { parseSubmissionContent } from '@/lib/submission'
 import { Task } from '@/types'
 import { TaskCard } from '@/components/TaskCard'
 import { PageHeader } from '@/components/PageHeader'
@@ -17,6 +18,7 @@ import {
   Paperclip,
 } from 'lucide-react'
 import { ImageLightbox } from '@/components/ImageLightbox'
+import { useActionDialog } from '@/components/ActionDialog'
 
 // ─── Extended type that includes the joined submissions ───────────────────────
 interface TaskWithSubmissions extends Task {
@@ -27,21 +29,6 @@ interface TaskWithSubmissions extends Task {
     submitted_at: string
     profiles?: { full_name: string }
   }>
-}
-
-interface ParsedContent {
-  note?: string
-  link?: string
-  image?: string
-}
-
-function parseContent(raw: string): ParsedContent {
-  try {
-    return JSON.parse(raw) as ParsedContent
-  } catch {
-    // Fallback: treat the raw string as a plain-text note
-    return { note: raw }
-  }
 }
 
 // ─── Collapsible evidence panel rendered below each TaskCard ─────────────────
@@ -60,7 +47,7 @@ function EvidencePanel({
       new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime()
   )[0]
 
-  const content = parseContent(latest.content)
+  const content = parseSubmissionContent(latest.content)
   const hasEvidence = content.note || content.link || content.image
 
   if (!hasEvidence) return null
@@ -150,6 +137,8 @@ function EvidencePanel({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function AdminTaskReviewPage() {
   const [tasks, setTasks] = useState<TaskWithSubmissions[]>([])
+  const [actionError, setActionError] = useState<string | null>(null)
+  const { prompt, dialog } = useActionDialog()
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -186,35 +175,31 @@ export default function AdminTaskReviewPage() {
 
       let feedback = ''
 
+      setActionError(null)
+      const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length
+
       if (status === 'rejected') {
-        let reason = ''
-        while (reason.trim() === '') {
-          const promptVal = window.prompt(
-            'Please provide feedback on why this task is being rejected (required):'
-          )
-          if (promptVal === null) return // Admin cancelled
-          reason = promptVal.trim()
-          if (reason === '') {
-            alert('A rejection feedback note is required to reject the task.')
-          }
-        }
+        const reason = await prompt({
+          title: 'Reject this task?',
+          message: `Tell the staff member what to fix on "${task.title}".`,
+          label: 'Feedback (required)',
+          confirmLabel: 'Reject',
+          destructive: true,
+        })
+        if (reason === null) return // Admin cancelled
         feedback = reason
       } else if (status === 'completed') {
-        let note = ''
-        while (true) {
-          const promptVal = window.prompt(
-            'Please provide an acceptance note / approval feedback (required, at least 5 words):'
-          )
-          if (promptVal === null) return // Admin cancelled
-          const trimmed = promptVal.trim()
-          const wordCount = trimmed.split(/\s+/).filter(Boolean).length
-          if (wordCount < 5) {
-            alert(`Approval note must be at least 5 words long. (Current count: ${wordCount} words)`)
-          } else {
-            note = trimmed
-            break
-          }
-        }
+        const note = await prompt({
+          title: 'Approve this task?',
+          message: `Add an acceptance note for "${task.title}".`,
+          label: 'Acceptance note (at least 5 words)',
+          confirmLabel: 'Approve',
+          validate: v => {
+            const n = countWords(v)
+            return n >= 5 ? null : `Please write at least 5 words (you have ${n}).`
+          },
+        })
+        if (note === null) return // Admin cancelled
         feedback = note
       }
 
@@ -230,7 +215,7 @@ export default function AdminTaskReviewPage() {
 
       if (taskError) {
         console.error('Failed to update task:', taskError)
-        alert('Failed to update task. Please try again.')
+        setActionError('Failed to update task. Please try again.')
         return
       }
 
@@ -275,11 +260,17 @@ export default function AdminTaskReviewPage() {
       // 4. Remove from the review queue
       setTasks(prev => prev.filter(t => t.id !== taskId))
     },
-    [tasks]
+    [tasks, prompt]
   )
 
   return (
     <div className="space-y-6">
+      {dialog}
+      {actionError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {actionError}
+        </div>
+      )}
       <PageHeader
         title="Task Review"
         subtitle="Review and approve tasks submitted by workers — evidence is shown below each card."
