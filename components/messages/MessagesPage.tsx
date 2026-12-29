@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
@@ -14,6 +14,7 @@ import type { RealtimePostgresInsertPayload } from '@supabase/supabase-js'
 import { displayName } from '@/lib/display-name'
 import { fetchDirectory, type DirectoryEntry } from '@/lib/directory'
 import { useActionDialog } from '@/components/ActionDialog'
+import { DirectMessages } from '@/components/messages/DirectMessages'
 
 interface Message {
   id: string
@@ -42,6 +43,22 @@ export default function MessagesPage() {
   const [currentUserId, setCurrentUserId] = useState<string>('')
   const [roomsError, setRoomsError] = useState(false)
   const [directory, setDirectory] = useState<Record<string, DirectoryEntry>>({})
+  const [tab, setTab] = useState<'rooms' | 'direct'>('rooms')
+  const [dmUnread, setDmUnread] = useState(0)
+  const onDmUnread = useCallback((n: number) => setDmUnread(n), [])
+
+  // Open the Direct tab from links like /messages#direct
+  useEffect(() => {
+    const sync = () => setTab(window.location.hash === '#direct' ? 'direct' : 'rooms')
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+
+  const switchTab = (next: 'rooms' | 'direct') => {
+    setTab(next)
+    history.replaceState(null, '', next === 'direct' ? `${location.pathname}${location.search}#direct` : location.pathname)
+  }
   const [sendError, setSendError] = useState<string | null>(null)
   const { confirm, dialog } = useActionDialog()
   const [replyingTo, setReplyingTo] = useState<Message | null>(null)
@@ -268,7 +285,34 @@ export default function MessagesPage() {
   return (
     <div className="space-y-6">
       {dialog}
-      <PageHeader title="Messages" subtitle="Team communication and collaboration" />
+      <PageHeader title="Messages" subtitle="Team rooms and private messages" />
+
+      <div role="tablist" aria-label="Message type" className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
+        {(['rooms', 'direct'] as const).map(t => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => switchTab(t)}
+            className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+              tab === t ? 'bg-brand-purple text-white' : 'text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            {t === 'rooms' ? 'Team rooms' : 'Direct messages'}
+            {t === 'direct' && dmUnread > 0 && (
+              <span className="rounded-full bg-brand-gold px-2 text-xs font-bold text-brand-purple">{dmUnread}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Kept mounted so unread counts and live updates keep working on the other tab */}
+      <div hidden={tab !== 'direct'}>
+        {currentUserId && <DirectMessages key={isAdmin ? 'admin' : 'staff'} isAdmin={isAdmin} currentUserId={currentUserId} onUnreadChange={onDmUnread} />}
+      </div>
+
+      <div hidden={tab !== 'rooms'} className="space-y-6">
       {roomsError && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           We couldn&apos;t load chat rooms. Please refresh the page.
@@ -507,6 +551,7 @@ export default function MessagesPage() {
             </div>
           </CardContent>
         </Card>
+      </div>
       </div>
     </div>
   )

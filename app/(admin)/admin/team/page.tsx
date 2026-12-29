@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -206,13 +207,20 @@ export default function TeamManagementPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { setIsSendingMessage(false); return }
 
-    // Private message to this staff member, delivered as an in-app notification from "Admin".
+    const text = message.trim()
+    // Private message the staff member can reply to (Messages → Direct messages).
+    const dm = await supabase.from('direct_messages').insert({
+      sender_id: user.id,
+      recipient_id: messageDialog.worker.id,
+      content: text,
+    })
+    // In-app alert. If direct messages aren't switched on yet, this alert is the message.
     const { error } = await supabase.from('notifications').insert({
       user_id: messageDialog.worker.id,
       type: 'message',
-      title: 'Message from Admin',
-      message: message.trim(),
-      link: '/notifications',
+      title: dm.error ? 'Message from Admin' : 'New message from Admin',
+      message: text,
+      link: dm.error ? '/notifications' : '/messages#direct',
       is_read: false,
     })
 
@@ -873,6 +881,11 @@ export default function TeamManagementPage() {
             >
               Cancel
             </Button>
+            {messageDialog.worker && (
+              <Button asChild variant="ghost" className="text-brand-purple">
+                <Link href={`/admin/messages?with=${messageDialog.worker.id}#direct`}>Open conversation</Link>
+              </Button>
+            )}
             <Button onClick={handleSendMessage} disabled={!message.trim() || isSendingMessage}>
               {isSendingMessage ? (
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Sending…</>
