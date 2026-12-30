@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, ClipboardCheck, FileText, HeartHandshake,
+  AlertTriangle, ArrowRight, CalendarClock, Video, CalendarCheck, CheckCircle2, ClipboardCheck, FileText, HeartHandshake,
   Hourglass, LineChart, ListTodo, ShieldCheck, Users,
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
@@ -15,6 +15,7 @@ interface ReviewItem { task_id: string; title: string; worker_name: string | nul
 interface SquadStat { squad_id: string; members: number; open_tasks: number; in_review: number; completed_30d: number; overdue: number; report_status: 'draft' | 'submitted' | 'acknowledged' | null }
 interface Squad { id: string; number: number; name: string; leader_id: string | null; manager_id: string | null }
 interface Register { status: string | null }
+interface Booking { id: string; topic: string; name: string; status: string; scheduled_at: string | null; meeting_link: string | null }
 interface Welfare { needs_support: boolean; mood: number; followed_up: boolean }
 
 interface Data {
@@ -26,6 +27,7 @@ interface Data {
   squads: Squad[]
   register: Register[] | null
   welfare: Welfare[] | null
+  bookings: Booking[] | null
 }
 
 const STAGE_LABEL: Record<string, string> = {
@@ -84,13 +86,18 @@ export function RoleDashboard() {
       const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' })
       const seesSquads = access.is_exec || access.oversees_squad
       const seesPeople = access.is_people_lead || access.oversees_squad
-      const [pos, rq, st, sq, reg, wf] = await Promise.all([
+      const [pos, rq, st, sq, reg, wf, bk] = await Promise.all([
         supabase.from('org_positions').select('position').eq('user_id', user.id).maybeSingle(),
         access.is_reviewer ? supabase.rpc('dgg_review_queue') : Promise.resolve({ data: null }),
         seesSquads ? supabase.rpc('dgg_squad_stats') : Promise.resolve({ data: null }),
         seesSquads ? supabase.from('org_squads').select('id, number, name, leader_id, manager_id').order('number') : Promise.resolve({ data: [] }),
         seesPeople ? supabase.rpc('dgg_attendance_register', { p_day: today }) : Promise.resolve({ data: null }),
         access.is_people_lead ? supabase.rpc('dgg_welfare_list', { p_days: 14 }) : Promise.resolve({ data: null }),
+        access.can_bookings
+          ? supabase.from('meeting_bookings').select('id, topic, name, status, scheduled_at, meeting_link')
+              .or(`status.eq.new,and(status.eq.confirmed,scheduled_at.gte.${today}T00:00:00+01:00,scheduled_at.lte.${today}T23:59:59+01:00)`)
+              .order('scheduled_at', { ascending: true, nullsFirst: false }).limit(50)
+          : Promise.resolve({ data: null }),
       ])
       if (!live) return
       setData({
@@ -102,15 +109,16 @@ export function RoleDashboard() {
         squads: (sq.data as Squad[] | null) ?? [],
         register: (reg.data as Register[] | null) ?? null,
         welfare: (wf.data as Welfare[] | null) ?? null,
+        bookings: (bk.data as Booking[] | null) ?? null,
       })
     })().catch(() => {})
     return () => { live = false }
   }, [])
 
   if (!data) return null
-  const { access, position, reviews, stats, squads, register, welfare, userId } = data
+  const { access, position, reviews, stats, squads, register, welfare, bookings, userId } = data
   const isLeadership = access.is_exec
-  const hasAnything = access.is_reviewer || access.oversees_squad || isLeadership || access.is_people_lead
+  const hasAnything = access.is_reviewer || access.oversees_squad || isLeadership || access.is_people_lead || access.can_bookings
   if (!hasAnything) return null
 
   const squadOf = (id: string) => squads.find(s => s.id === id)
@@ -176,6 +184,35 @@ export function RoleDashboard() {
                   </ul>
                 </>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Bookings: new requests + today's meetings */}
+        {bookings && (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="flex items-center gap-2 text-base"><CalendarClock className="h-4 w-4 text-brand-purple" /> Meetings</CardTitle>
+              {sectionLink('/bookings', 'Open bookings')}
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {tile('New requests', bookings.filter(b => b.status === 'new').length, ListTodo, '/bookings', false)}
+                {tile('Today', bookings.filter(b => b.status === 'confirmed').length, CalendarClock, '/bookings')}
+              </div>
+              {bookings.filter(b => b.status === 'confirmed').slice(0, 4).map(b => (
+                <div key={b.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="min-w-0 truncate">
+                    <span className="font-semibold tabular-nums text-gray-900">{b.scheduled_at ? new Date(b.scheduled_at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                    <span className="text-gray-700"> {b.topic}</span><span className="text-gray-500"> · {b.name}</span>
+                  </span>
+                  {b.meeting_link && (
+                    <a href={b.meeting_link} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-purple px-2 py-1 text-xs font-medium text-white">
+                      <Video className="h-3.5 w-3.5" /> Join
+                    </a>
+                  )}
+                </div>
+              ))}
             </CardContent>
           </Card>
         )}

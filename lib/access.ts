@@ -14,11 +14,14 @@ export interface MyAccess {
   is_people_lead: boolean
   oversees_squad: boolean
   can_announce: boolean
+  can_bookings: boolean
+  can_grant_bookings: boolean
 }
 
 const NONE: MyAccess = {
   is_admin: false, level: null, is_reviewer: false, is_manager: false, in_squad: false, is_exec: false, can_delegate: false,
   is_cohort_lead: false, is_people_lead: false, oversees_squad: false, can_announce: false,
+  can_bookings: false, can_grant_bookings: false,
 }
 
 export async function fetchMyAccess(): Promise<MyAccess> {

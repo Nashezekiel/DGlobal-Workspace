@@ -97,6 +97,7 @@ export function CalendarPage({ isAdmin }: { isAdmin: boolean }) {
   const [events, setEvents] = useState<CalEvent[]>([])
   const [tasks, setTasks] = useState<Item[]>([])
   const [elections, setElections] = useState<Item[]>([])
+  const [bookings, setBookings] = useState<Item[]>([])
   const [squads, setSquads] = useState<Squad[]>([])
   const [loading, setLoading] = useState(true)
   const [notReady, setNotReady] = useState(false)
@@ -119,11 +120,15 @@ export function CalendarPage({ isAdmin }: { isAdmin: boolean }) {
       .in('status', ['pending', 'in_progress', 'under_review', 'rejected'])
       .limit(300)
     if (!isAdmin && user) taskQuery = taskQuery.or(`assigned_to.eq.${user.id},assigned_to.is.null`)
-    const [e, t, el, s] = await Promise.all([
+    const [e, t, el, s, bk] = await Promise.all([
       supabase.from('calendar_events').select('*').lte('starts_on', to).gte('ends_on', from).order('starts_on').order('start_time', { nullsFirst: true }),
       taskQuery,
       supabase.from('cohort_elections').select('id, term_month, closes_on, status').gte('closes_on', from).lte('closes_on', to),
       supabase.from('org_squads').select('id, number, name, leader_id, manager_id').order('number'),
+      // Only people who can see bookings get rows back (database rules)
+      supabase.from('meeting_bookings').select('id, topic, name, scheduled_at, status')
+        .gte('scheduled_at', `${from}T00:00:00+01:00`).lte('scheduled_at', `${to}T23:59:59+01:00`)
+        .in('status', ['confirmed', 'completed']),
     ])
     if (e.error) {
       if (/does not exist|schema cache/i.test(e.error.message)) setNotReady(true)
@@ -141,6 +146,14 @@ export function CalendarPage({ isAdmin }: { isAdmin: boolean }) {
       href: isAdmin ? '/admin/elections' : '/elections',
     })))
     setSquads((s.data || []) as Squad[])
+    setBookings(((bk.data || []) as { id: string; topic: string; name: string; scheduled_at: string }[]).map(b => ({
+      key: `b-${b.id}`,
+      day: new Date(b.scheduled_at).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }),
+      title: `${b.topic} · ${b.name}`,
+      sub: new Date(b.scheduled_at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' }),
+      tone: 'meeting' as const,
+      href: isAdmin ? '/admin/bookings' : '/bookings',
+    })))
     setLoading(false)
   }, [from, to, isAdmin])
 
@@ -166,10 +179,11 @@ export function CalendarPage({ isAdmin }: { isAdmin: boolean }) {
         d = addDays(d, 1)
       }
     }
+    bookings.forEach(push)
     elections.forEach(push)
     tasks.forEach(push)
     return map
-  }, [events, tasks, elections])
+  }, [events, tasks, elections, bookings])
 
   const canAdd = isAdmin || !!access?.can_announce || !!access?.is_people_lead || !!access?.oversees_squad
   const wideAudience = isAdmin || !!access?.is_people_lead
@@ -388,7 +402,7 @@ export function CalendarPage({ isAdmin }: { isAdmin: boolean }) {
                           <p className="text-xs text-gray-500">
                             {i.event
                               ? [KIND_LABEL[i.event.kind], i.event.start_time?.slice(0, 5), squadName(i.event.squad_id) || 'Everyone'].filter(Boolean).join(' · ')
-                              : i.tone === 'task' ? 'Task due' : 'Election'}
+                              : i.tone === 'task' ? 'Task due' : i.tone === 'meeting' ? `Booked meeting · ${i.sub}` : 'Election'}
                           </p>
                           {i.event?.location && <p className="flex items-center gap-1 text-xs text-gray-500"><MapPin className="h-3 w-3" />{i.event.location}</p>}
                           {i.event?.details && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{i.event.details}</p>}

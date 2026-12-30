@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
 
     // Skip auth check for public routes
     const isAuthPage = pathname === '/login' || pathname === '/signup'
-    const isPublicRoot = pathname === '/'
+    const isPublicRoot = pathname === '/' || pathname === '/book'
     const isStatic = pathname.startsWith('/_next') || pathname.includes('.')
 
     if (isPublicRoot || isStatic) {

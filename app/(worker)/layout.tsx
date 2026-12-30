@@ -4,7 +4,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote, Calendar } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote, Calendar, CalendarClock } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { fetchMyAccess, type MyAccess } from '@/lib/access'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,7 @@ const navItems = [
   { href: '/achieved', label: 'Archived', icon: Trophy, group: 'work' as NavGroup, workOnly: true },
   { href: '/reports', label: 'Reports', icon: FileText, group: 'work' as NavGroup, workOnly: true },
   { href: '/calls', label: 'Calls', icon: Phone, group: 'work' as NavGroup, callsOnly: true },
+  { href: '/bookings', label: 'Bookings', icon: CalendarClock, group: 'lead' as NavGroup, bookingsOnly: true },
   { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, group: 'lead' as NavGroup, reviewersOnly: true },
   { href: '/insights', label: 'Insights', icon: LineChart, group: 'lead' as NavGroup, insightsOnly: true },
   { href: '/plans', label: 'Weekly Plans', icon: CalendarDays, group: 'team' as NavGroup, plansOnly: true },
@@ -76,6 +77,7 @@ export default function WorkerLayout({
     (!item.reviewersOnly || !!access?.is_reviewer) &&
     (!item.plansOnly || !!(access?.in_squad || access?.is_manager || access?.is_exec)) &&
     (!item.insightsOnly || !!(access?.is_exec || access?.is_reviewer)) &&
+    (!item.bookingsOnly || !!access?.can_bookings) &&
     (!item.workOnly || !(access?.level && access.level <= 2) || hasOwnTasks || pathname === item.href)
   )
   const navSections = (Object.keys(GROUP_TITLE) as NavGroup[])
