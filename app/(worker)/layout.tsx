@@ -4,7 +4,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import dgLogo from '@/app/DGlogo.png'
@@ -19,6 +19,7 @@ const navItems = [
   { href: '/achieved', label: 'Archived', icon: Trophy },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
+  { href: '/structure', label: 'Our Structure', icon: Network },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/reports', label: 'Reports', icon: FileText },
   { href: '/report-bug', label: 'Report Bug', icon: Bug },

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive, Bug, Phone } from 'lucide-react'
+import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive, Bug, Phone, Network } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { NotificationBell } from '@/components/NotificationBell'
 import { ProfileDropdown } from '@/components/ProfileDropdown'
@@ -21,6 +21,7 @@ const navItems = [
   { href: '/admin/messages', label: 'Messages', icon: MessageSquare },
   { href: '/admin/calls', label: 'Calls', icon: Phone },
   { href: '/admin/bug-reports', label: 'Bug Reports', icon: Bug },
+  { href: '/admin/structure', label: 'Structure', icon: Network },
   { href: '/admin/team', label: 'Team Management', icon: Users },
   { href: '/admin/profile', label: 'Profile Settings', icon: User },
 ]

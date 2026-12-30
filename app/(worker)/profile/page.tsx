@@ -8,6 +8,7 @@ import * as z from 'zod'
 import { supabase } from '@/lib/supabase/client'
 import { Profile } from '@/types'
 import { PageHeader } from '@/components/PageHeader'
+import { MyIdCard } from '@/components/org/MyIdCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -371,6 +372,7 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
+          {user && <MyIdCard name={user.full_name || 'Staff member'} avatarUrl={avatarFile} />}
         </div>
       </div>
     </div>
