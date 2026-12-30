@@ -7,9 +7,12 @@ export const ID_PHONE = '+2349124923196'
 /** Optional: put the authorised signature (transparent PNG) at public/id/signature.png */
 export const ID_SIGNATURE_PATH = '/id/signature.png'
 
-const BLUE = '#2f3d9e'
+const PURPLE = '#512d7c'
+const PURPLE_LIGHT = '#6a3d9e'
+const PURPLE_DEEP = '#33194f'
 const GOLD = '#f2b42c'
-const INK = '#1f2a6b'
+const BLUE = PURPLE
+const INK = PURPLE_DEEP
 
 export const CARD_W = 540
 export const CARD_H = 856
@@ -54,46 +57,60 @@ function logoBlock(x: number, y: number, scale: number, logo: string | null, opa
 
 export function frontSvg(t: CardText, a: CardAssets): string {
   const name = cardName(t.name)
-  const nameSize = Math.min(44, Math.floor(400 / (name.length * 0.56)))
+  const nameSize = Math.min(40, Math.floor(430 / (name.length * 0.56)))
   const role = t.role
-  const roleSize = Math.min(32, Math.floor(320 / (role.length * 0.52)))
-  const fit = (text: string, size: number, max: number) =>
-    text.length * size * 0.56 > max ? ` textLength="${max}" lengthAdjust="spacingAndGlyphs"` : ''
-  const cx = 270, cy = 395, r = 118
+  const roleSize = Math.min(26, Math.floor(300 / (role.length * 0.5)))
+  const roleW = Math.min(440, Math.max(220, role.length * roleSize * 0.52 + 70))
+  const serif = 'Georgia, Times New Roman, Times, serif'
+  const cx = 270, cy = 372, r = 116
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
   <defs>
-    <clipPath id="photo"><circle cx="${cx}" cy="${cy}" r="${r - 22}"/></clipPath>
     <clipPath id="card"><rect width="${CARD_W}" height="${CARD_H}" rx="28"/></clipPath>
+    <clipPath id="photo"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${PURPLE_LIGHT}"/>
+      <stop offset="1" stop-color="${PURPLE_DEEP}"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f7c95a"/>
+      <stop offset="0.5" stop-color="${GOLD}"/>
+      <stop offset="1" stop-color="#d99a16"/>
+    </linearGradient>
+    <pattern id="lines" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="22" stroke="#ffffff" stroke-width="1.2" opacity="0.07"/>
+    </pattern>
   </defs>
   <g clip-path="url(#card)">
     <rect width="${CARD_W}" height="${CARD_H}" fill="#ffffff"/>
-    <!-- gold lanyard band behind the photo -->
-    <rect x="232" y="0" width="76" height="${cy}" fill="${GOLD}"/>
-    <!-- blue frame with the logo panel (top right) -->
-    <path d="M322 0 H${CARD_W} V196 Q${CARD_W} 226 510 226 H354 Q322 226 322 194 Z" fill="${BLUE}"/>
-    <rect x="336" y="18" width="190" height="192" rx="20" fill="#ffffff"/>
-    <!-- top-left corner -->
-    <path d="M0 0 H190 C 150 60 80 130 0 190 Z" fill="${GOLD}"/>
-    <path d="M0 0 H120 C 90 45 50 90 0 130 Z" fill="${BLUE}"/>
-    ${logoBlock(342, 88, 0.7, a.logo)}
-    <!-- photo with blue and gold rings -->
-    <circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="#ffffff"/>
-    <path d="M ${cx + r * Math.cos(Math.PI * 0.2)} ${cy - r * Math.sin(Math.PI * 0.2)} A ${r} ${r} 0 1 0 ${cx + r * Math.cos(Math.PI * 1.9)} ${cy - r * Math.sin(Math.PI * 1.9)}"
-          fill="none" stroke="${BLUE}" stroke-width="16" stroke-linecap="round"/>
-    <circle cx="${cx}" cy="${cy}" r="${r - 13}" fill="none" stroke="${GOLD}" stroke-width="9"/>
+
+    <!-- logo, free-standing -->
+    ${logoBlock(140, 30, 1.02, a.logo)}
+    <text x="270" y="140" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="13" fill="${PURPLE}" letter-spacing="5">STAFF IDENTITY CARD</text>
+
+    <!-- purple hero band with gold edge -->
+    <path d="M0 196 C 150 160 390 160 ${CARD_W} 196 V520 C 390 556 150 556 0 520 Z" fill="url(#hero)"/>
+    <path d="M0 196 C 150 160 390 160 ${CARD_W} 196 V520 C 390 556 150 556 0 520 Z" fill="url(#lines)"/>
+    <path d="M0 528 C 150 566 390 566 ${CARD_W} 528" fill="none" stroke="url(#gold)" stroke-width="7"/>
+    <path d="M0 188 C 150 150 390 150 ${CARD_W} 188" fill="none" stroke="url(#gold)" stroke-width="4"/>
+
+    <!-- photo -->
+    <circle cx="${cx}" cy="${cy}" r="${r + 16}" fill="url(#gold)"/>
+    <circle cx="${cx}" cy="${cy}" r="${r + 7}" fill="#ffffff"/>
     ${a.photo
-      ? `<image href="${a.photo}" x="${cx - r + 22}" y="${cy - r + 22}" width="${(r - 22) * 2}" height="${(r - 22) * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo)"/>`
-      : `<circle cx="${cx}" cy="${cy}" r="${r - 22}" fill="#e8eaf6"/><text x="${cx}" y="${cy + 24}" text-anchor="middle" font-family="Times New Roman, Times, serif" font-weight="700" font-size="72" fill="${BLUE}">${esc(initials(t.name))}</text>`}
-    <!-- name and role -->
-    <rect x="44" y="556" width="452" height="76" rx="10" fill="${BLUE}"/>
-    <text x="270" y="${606 - (44 - nameSize) / 3}" text-anchor="middle" font-family="Times New Roman, Times, serif" font-weight="700" font-size="${nameSize}" fill="#ffffff"${fit(name, nameSize, 420)}>${esc(name)}</text>
-    <rect x="92" y="644" width="356" height="56" rx="4" fill="${GOLD}"/>
-    <text x="270" y="${682 - (32 - roleSize) / 3}" text-anchor="middle" font-family="Times New Roman, Times, serif" font-style="italic" font-weight="700" font-size="${roleSize}" fill="${INK}"${fit(role, roleSize, 330)}>${esc(role)}</text>
-    <!-- profile code -->
-    <text x="270" y="742" text-anchor="middle" font-family="Courier New, Courier, monospace" font-weight="700" font-size="26" fill="${BLUE}" letter-spacing="3">${esc(t.code)}</text>
-    <!-- bottom-left corner -->
-    <path d="M0 640 C 70 690 120 770 150 ${CARD_H} H0 Z" fill="${GOLD}"/>
-    <path d="M0 690 C 50 730 84 800 100 ${CARD_H} H0 Z" fill="${BLUE}"/>
+      ? `<image href="${a.photo}" x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#photo)"/>`
+      : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#efe9f6"/><text x="${cx}" y="${cy + 26}" text-anchor="middle" font-family="${serif}" font-weight="700" font-size="76" fill="${PURPLE}">${esc(initials(t.name))}</text>`}
+
+    <!-- name, role, staff number -->
+    <text x="270" y="${628 - (40 - nameSize) / 3}" text-anchor="middle" font-family="${serif}" font-weight="700" font-size="${nameSize}" fill="${PURPLE_DEEP}">${esc(name)}</text>
+    <rect x="${270 - roleW / 2}" y="652" width="${roleW}" height="48" rx="24" fill="url(#gold)"/>
+    <text x="270" y="${685 - (26 - roleSize) / 3}" text-anchor="middle" font-family="${serif}" font-style="italic" font-weight="700" font-size="${roleSize}" fill="${PURPLE_DEEP}">${esc(role)}</text>
+    <text x="270" y="746" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="12" fill="#8a7a9e" letter-spacing="4">STAFF NO.</text>
+    <text x="270" y="776" text-anchor="middle" font-family="Courier New, Courier, monospace" font-weight="700" font-size="26" fill="${PURPLE}" letter-spacing="4">${esc(t.code)}</text>
+
+    <!-- footer -->
+    <path d="M0 818 C 150 798 390 798 ${CARD_W} 818 V${CARD_H} H0 Z" fill="${PURPLE}"/>
+    <path d="M0 812 C 150 792 390 792 ${CARD_W} 812" fill="none" stroke="url(#gold)" stroke-width="3"/>
+    <text x="270" y="843" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="13" fill="${GOLD}" letter-spacing="2">www.dglobalgrowthfield.com</text>
   </g>
 </svg>`
 }
