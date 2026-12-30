@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { ImageLightbox } from '@/components/ImageLightbox'
 import { useActionDialog } from '@/components/ActionDialog'
+import { ReviewTrail } from '@/components/reviews/ReviewTrail'
+import { STAGE_LABEL, STAGE_STYLE, type ReviewStage } from '@/lib/reviews'
 
 // ─── Extended type that includes the joined submissions ───────────────────────
 interface TaskWithSubmissions extends Task {
@@ -140,6 +142,7 @@ export default function AdminTaskReviewPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const { prompt, dialog } = useActionDialog()
   const [loading, setLoading] = useState(true)
+  const [stages, setStages] = useState<Record<string, ReviewStage>>({})
 
   useEffect(() => {
     fetchReviewTasks()
@@ -164,7 +167,14 @@ export default function AdminTaskReviewPage() {
       .eq('status', 'under_review')
       .order('updated_at', { ascending: false })
 
-    setTasks((data as TaskWithSubmissions[]) || [])
+    const list = (data as TaskWithSubmissions[]) || []
+    setTasks(list)
+
+    // Where each task is in the approval chain (missing = straight to Admin)
+    if (list.length) {
+      const { data: st } = await supabase.from('task_review_stage').select('task_id, stage').in('task_id', list.map(t => t.id))
+      setStages(Object.fromEntries(((st || []) as Array<{ task_id: string; stage: ReviewStage }>).map(r => [r.task_id, r.stage])))
+    }
     setLoading(false)
   }
 
@@ -273,7 +283,7 @@ export default function AdminTaskReviewPage() {
       )}
       <PageHeader
         title="Task Review"
-        subtitle="Review and approve tasks submitted by workers — evidence is shown below each card."
+        subtitle="Work moves Member → Squad Leader → Operational Manager → you. You can approve at any step."
       />
 
       {loading ? (
@@ -292,12 +302,21 @@ export default function AdminTaskReviewPage() {
           {tasks.map(task => (
             // Wrapper keeps the TaskCard and its EvidencePanel visually connected
             <div key={task.id} className="flex flex-col">
+              <div className="mb-1 flex items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STAGE_STYLE[stages[task.id] || 'admin']}`}>
+                  {STAGE_LABEL[stages[task.id] || 'admin']}
+                </span>
+              </div>
               <TaskCard
                 task={task}
                 onUpdateStatus={handleUpdateStatus}
                 isWorkerView={false}
               />
               <EvidencePanel submissions={task.submissions} />
+              <details className="mt-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
+                <summary className="cursor-pointer text-xs font-semibold text-gray-600">Checks so far</summary>
+                <div className="pt-2"><ReviewTrail taskId={task.id} /></div>
+              </details>
             </div>
           ))}
         </div>

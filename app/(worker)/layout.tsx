@@ -4,7 +4,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import dgLogo from '@/app/DGlogo.png'
@@ -16,6 +16,7 @@ const GlobalSearch = lazy(() => import('@/components/GlobalSearch').then(m => ({
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList },
+  { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, reviewersOnly: true },
   { href: '/achieved', label: 'Archived', icon: Trophy },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
@@ -35,14 +36,17 @@ export default function WorkerLayout({
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [callsOn, setCallsOn] = useState(false)
+  const [isReviewer, setIsReviewer] = useState(false)
 
   // Calls only shows once Admin has switched it on
   useEffect(() => {
     supabase.from('call_settings').select('enabled').eq('id', 1).maybeSingle()
       .then(({ data }) => setCallsOn(!!data?.enabled))
+    // Reviews shows for Squad Leaders, Operational Managers and Approvers
+    supabase.rpc('dgg_is_reviewer').then(({ data }) => setIsReviewer(data === true))
   }, [])
 
-  const visibleNav = navItems.filter(item => !item.callsOnly || callsOn)
+  const visibleNav = navItems.filter(item => (!item.callsOnly || callsOn) && (!item.reviewersOnly || isReviewer))
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
