@@ -6,6 +6,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { supabase } from '@/lib/supabase/client'
+import { storeAvatar } from '@/lib/avatar'
+import { PhoneAlertsCard } from '@/components/pwa/PhoneAlertsCard'
 import { Profile } from '@/types'
 import { PageHeader } from '@/components/PageHeader'
 import { MyIdCard } from '@/components/org/MyIdCard'
@@ -133,6 +135,8 @@ export default function ProfilePage() {
       const { data: { user: authUser } } = await supabase.auth.getUser()
       if (!authUser) return
 
+      const avatarUrl = avatarFile ? await storeAvatar(authUser.id, avatarFile) : null
+
       // Email is the sign-in address and is not edited here.
       const { error: updateError } = await supabase
         .from('profiles')
@@ -143,10 +147,11 @@ export default function ProfilePage() {
           job_role: values.job_role,
           bio: values.bio,
           updated_at: new Date().toISOString(),
-          ...(avatarFile ? { avatar_url: avatarFile } : {}),
+          ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
         })
         .eq('id', authUser.id)
       if (updateError) throw updateError
+      if (avatarUrl && avatarUrl !== avatarFile) setAvatarFile(avatarUrl)
 
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
@@ -373,6 +378,8 @@ export default function ProfilePage() {
           </Card>
 
           {user && <MyIdCard name={user.full_name || 'Staff member'} avatarUrl={avatarFile} />}
+
+          <PhoneAlertsCard />
         </div>
       </div>
     </div>

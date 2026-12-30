@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive, Bug, Phone, Network, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote } from 'lucide-react'
+import { BarChart3, CheckSquare, Plus, Users, LogOut, UserCheck, MessageSquare, Menu, X, User, ClipboardList, Archive, Bug, Phone, Network, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote, Calendar, Repeat } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { NotificationBell } from '@/components/NotificationBell'
 import { ProfileDropdown } from '@/components/ProfileDropdown'
@@ -16,6 +16,8 @@ const navItems = [
   { href: '/admin/tasks/status', label: 'Task Status', icon: ClipboardList },
   { href: '/admin/tasks/review', label: 'Review Queue', icon: CheckSquare },
   { href: '/admin/tasks/new', label: 'Task Creation', icon: Plus },
+  { href: '/admin/recurring', label: 'Recurring Tasks', icon: Repeat },
+  { href: '/admin/calendar', label: 'Calendar', icon: Calendar },
   { href: '/admin/archived', label: 'Archived', icon: Archive },
   { href: '/admin/user-approvals', label: 'User Approvals', icon: UserCheck },
   { href: '/admin/messages', label: 'Messages', icon: MessageSquare },

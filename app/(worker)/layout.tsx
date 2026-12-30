@@ -4,7 +4,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote, Calendar } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { fetchMyAccess, type MyAccess } from '@/lib/access'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ const GlobalSearch = lazy(() => import('@/components/GlobalSearch').then(m => ({
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList },
+  { href: '/calendar', label: 'Calendar', icon: Calendar },
   { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, reviewersOnly: true },
   { href: '/plans', label: 'Weekly Plans', icon: CalendarDays, plansOnly: true },
   { href: '/insights', label: 'Insights', icon: LineChart, insightsOnly: true },
