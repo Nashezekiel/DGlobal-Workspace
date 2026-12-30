@@ -4,7 +4,7 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart, CalendarCheck, Megaphone, MessagesSquare, Vote } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { fetchMyAccess, type MyAccess } from '@/lib/access'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,10 @@ const navItems = [
   { href: '/achieved', label: 'Archived', icon: Trophy },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
+  { href: '/attendance', label: 'Attendance', icon: CalendarCheck },
+  { href: '/announcements', label: 'Announcements', icon: Megaphone },
+  { href: '/voice', label: "Members' Voice", icon: MessagesSquare },
+  { href: '/elections', label: 'Elections', icon: Vote },
   { href: '/structure', label: 'Our Structure', icon: Network },
   { href: '/notifications', label: 'Notifications', icon: Bell },
   { href: '/reports', label: 'Reports', icon: FileText },

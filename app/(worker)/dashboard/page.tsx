@@ -12,6 +12,8 @@ import { Submission, Task } from '@/types'
 const StatusCard = nextDynamic(() => import('@/components/StatusCard').then(mod => ({ default: mod.StatusCard })), {
   loading: () => <div className="h-24 bg-gray-100 rounded-xl animate-pulse" />
 })
+const CheckInCard = nextDynamic(() => import('@/components/cohort/CheckInCard').then(mod => ({ default: mod.CheckInCard })))
+const LatestAnnouncement = nextDynamic(() => import('@/components/cohort/AnnouncementsPage').then(mod => ({ default: mod.LatestAnnouncement })))
 const PageHeader = nextDynamic(() => import('@/components/PageHeader').then(mod => ({ default: mod.PageHeader })))
 const TaskCard = nextDynamic(() => import('@/components/TaskCard').then(mod => ({ default: mod.TaskCard })), {
   loading: () => <div className="h-32 bg-gray-100 rounded-lg animate-pulse" />
@@ -112,6 +114,9 @@ export default async function DashboardPage() {
           title="Dashboard" 
           subtitle="Welcome back! Here's your task overview and recent activity."
         />
+
+        <LatestAnnouncement />
+        <CheckInCard compact />
 
         {/* Status Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
