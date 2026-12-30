@@ -4,8 +4,12 @@
 export const ID_OFFICE_LINE_1 = 'Office 5, Silver Cross Plaza, M.K.O Abiola way,'
 export const ID_OFFICE_LINE_2 = 'Abẹ́òkúta, Nigeria 110100'
 export const ID_PHONE = '+2349124923196'
-/** Optional: put the authorised signature (transparent PNG) at public/id/signature.png */
-export const ID_SIGNATURE_PATH = '/id/signature.png'
+/**
+ * The authorised signature lives in the private storage bucket "private-assets"
+ * (signed-in staff only). It is never kept in this public code repository.
+ */
+export const ID_SIGNATURE_BUCKET = 'private-assets'
+export const ID_SIGNATURE_FILE = 'id/signature.png'
 
 const PURPLE = '#512d7c'
 const PURPLE_LIGHT = '#6a3d9e'

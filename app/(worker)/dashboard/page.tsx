@@ -43,7 +43,7 @@ export default async function DashboardPage() {
         .eq('worker_id', userId),
       supabase.rpc('dgg_my_access'),
     ])
-    // CEO / Directorate lead rather than carry tasks: their own task section only shows if Admin gives them tasks.
+    // CEO / Directorate lead rather than carry tasks: no personal task section for Level 1–2.
     const myLevel = (accessResult.data as { level?: number | null } | null)?.level ?? null
     const isLeadership = myLevel !== null && myLevel <= 2
 
@@ -117,14 +117,14 @@ export default async function DashboardPage() {
       <div className="space-y-8">
         <PageHeader 
           title="Dashboard" 
-          subtitle={isLeadership && allTasks.length === 0 ? "Welcome back! Here's how the company is doing today." : "Welcome back! Here's your task overview and recent activity."}
+          subtitle={isLeadership ? "Welcome back! Here's how the company is doing today." : "Welcome back! Here's your task overview and recent activity."}
         />
 
         <LatestAnnouncement />
         <CheckInCard compact />
         <RoleDashboard />
 
-        {(!isLeadership || allTasks.length > 0) && (<>
+        {!isLeadership && (<>
 
         {/* Status Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

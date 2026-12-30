@@ -34,3 +34,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# private brand files (signature) live in private storage, never in this public repo
+public/id/

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { PUBLIC_BOOKING_OPEN } from '@/lib/bookings'
 
 const EMPTY = { name: '', email: '', phone: '', organisation: '', topic: '', message: '', date: '', time: '', website: '' }
 
@@ -58,7 +59,13 @@ export function BookingForm() {
         </div>
 
         <div className="rounded-2xl border border-purple-100 bg-white p-6 shadow-sm">
-          {done ? (
+          {!PUBLIC_BOOKING_OPEN ? (
+            <div className="space-y-3 py-6 text-center">
+              <CalendarClock className="mx-auto h-12 w-12 text-brand-purple" />
+              <h2 className="text-lg font-semibold text-gray-900">Book through our website or by phone</h2>
+              <p className="text-sm text-gray-600">Call <a className="font-semibold text-brand-purple" href="tel:+2349124923196">+234 912 492 3196</a> and press <strong>5</strong> to schedule a meeting.</p>
+            </div>
+          ) : done ? (
             <div className="space-y-3 py-6 text-center" role="status">
               <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" />
               <h2 className="text-lg font-semibold text-gray-900">Thank you, your request is in</h2>

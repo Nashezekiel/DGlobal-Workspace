@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
+import { PUBLIC_BOOKING_OPEN } from '@/lib/bookings'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -32,6 +33,8 @@ export async function OPTIONS(req: Request) {
 export async function POST(req: Request) {
   const headers = cors(req.headers.get('origin'))
   const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers })
+
+  if (!PUBLIC_BOOKING_OPEN) return fail(403, 'Online booking is closed. Please call +2349124923196 and press 5.')
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()

@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import { Download, Loader2, RotateCw } from 'lucide-react'
 import dgLogo from '@/app/DGlogo.png'
 import { Button } from '@/components/ui/button'
+import { supabase } from '@/lib/supabase/client'
 import { POSITION_LABEL, safeAvatar, type Position } from '@/lib/org'
 import {
-  backSvg, frontSvg, ID_SIGNATURE_PATH, svgDataUrl, svgToPng, toDataUrl,
+  backSvg, frontSvg, ID_SIGNATURE_BUCKET, ID_SIGNATURE_FILE, svgDataUrl, svgToPng, toDataUrl,
   type CardAssets, type CardText,
 } from '@/lib/idcard'
 
@@ -25,12 +26,31 @@ export interface IdCardInfo {
 
 const EMPTY: CardAssets = { logo: null, photo: null, signature: null }
 
+let signatureCache: Promise<string | null> | null = null
+
+/** Signed-in staff only: reads the signature from private storage (null if not set up). */
+function loadSignature(): Promise<string | null> {
+  if (!signatureCache) {
+    signatureCache = (async () => {
+      const { data, error } = await supabase.storage.from(ID_SIGNATURE_BUCKET).download(ID_SIGNATURE_FILE)
+      if (error || !data) return null
+      return await new Promise<string | null>(resolve => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(data)
+      })
+    })().catch(() => null)
+  }
+  return signatureCache
+}
+
 async function loadAssets(avatarUrl?: string | null): Promise<CardAssets> {
   const avatarSrc = safeAvatar(avatarUrl)
   const [logo, photo, signature] = await Promise.all([
     toDataUrl(dgLogo.src),
     avatarSrc ? toDataUrl(avatarSrc) : Promise.resolve(null),
-    toDataUrl(ID_SIGNATURE_PATH),
+    loadSignature(),
   ])
   return { logo, photo, signature }
 }

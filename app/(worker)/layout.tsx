@@ -24,7 +24,7 @@ const GROUP_TITLE: Record<NavGroup, string | null> = {
   company: 'Company',
 }
 
-// workOnly: hidden for the CEO / Directorate unless Admin has given them tasks of their own.
+// workOnly: hidden for the CEO / Directorate (Level 1–2): they lead, they don't carry tasks.
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, group: 'main' as NavGroup },
   { href: '/calendar', label: 'Calendar', icon: Calendar, group: 'main' as NavGroup },
@@ -57,7 +57,6 @@ export default function WorkerLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [callsOn, setCallsOn] = useState(false)
   const [access, setAccess] = useState<MyAccess | null>(null)
-  const [hasOwnTasks, setHasOwnTasks] = useState(true)
 
   // Calls only shows once Admin has switched it on
   useEffect(() => {
@@ -65,11 +64,6 @@ export default function WorkerLayout({
       .then(({ data }) => setCallsOn(!!data?.enabled))
     // Reviews, Weekly Plans and Insights show only to the people who use them
     fetchMyAccess().then(setAccess)
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return
-      const { count } = await supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', user.id)
-      setHasOwnTasks((count ?? 0) > 0)
-    })
   }, [])
 
   const visibleNav = navItems.filter(item =>
@@ -78,7 +72,7 @@ export default function WorkerLayout({
     (!item.plansOnly || !!(access?.in_squad || access?.is_manager || access?.is_exec)) &&
     (!item.insightsOnly || !!(access?.is_exec || access?.is_reviewer)) &&
     (!item.bookingsOnly || !!access?.can_bookings) &&
-    (!item.workOnly || !(access?.level && access.level <= 2) || hasOwnTasks || pathname === item.href)
+    (!item.workOnly || !(access?.level && access.level <= 2) || pathname === item.href)
   )
   const navSections = (Object.keys(GROUP_TITLE) as NavGroup[])
     .map(g => ({ group: g, title: GROUP_TITLE[g], items: visibleNav.filter(i => i.group === g) }))

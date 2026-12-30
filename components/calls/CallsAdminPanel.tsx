@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Loader2, Plus, X, Crown } from 'lucide-react'
+import { Check, Loader2, Plus, X, Crown, Pencil, CalendarClock } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { useActionDialog } from '@/components/ActionDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,6 +34,7 @@ export function CallsAdminPanel({
   const [notice, setNotice] = useState<string | null>(null)
   const [mainNumber, setMainNumber] = useState(settings.main_number || '')
   const [newDept, setNewDept] = useState({ name: '', digit: '' })
+  const [editDept, setEditDept] = useState<{ id: string; name: string; digit: string } | null>(null)
 
   const loadPeople = useCallback(async () => {
     const [staffRes, memRes] = await Promise.all([
@@ -117,6 +118,25 @@ export function CallsAdminPanel({
 
   const pending = requests.filter(r => r.status === 'pending')
   const decided = requests.filter(r => r.status !== 'pending').slice(0, 8)
+  const saveDept = () => {
+    if (!editDept) return
+    const name = editDept.name.trim()
+    const digit = editDept.digit.trim()
+    if (name.length < 2) { setError('Give the line a name.'); return }
+    if (digit && !/^[0-9]$/.test(digit)) { setError('The key must be a single number from 0 to 9.'); return }
+    if (digit && departments.some(d => d.id !== editDept.id && d.ivr_digit === Number(digit))) {
+      setError(`Key ${digit} is already used by another line. Change that one first.`)
+      return
+    }
+    const id = editDept.id
+    run(`edit-${id}`, () => supabase.from('call_departments').update({ name, ivr_digit: digit ? Number(digit) : null }).eq('id', id), 'Line updated.')
+    setEditDept(null)
+  }
+
+  const setHandlesBookings = (dept: CallDepartment, on: boolean) =>
+    run(`book-${dept.id}`, () => supabase.from('call_departments').update({ handles_bookings: on }).eq('id', dept.id),
+      on ? `${dept.name} can now see and add meeting bookings.` : `${dept.name} no longer handles bookings.`)
+
   const deptName = (id: string) => departments.find(d => d.id === id)?.name || 'Department'
 
   return (
@@ -214,7 +234,22 @@ export function CallsAdminPanel({
             return (
               <div key={dept.id} className="space-y-3 rounded-lg border border-gray-200 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="font-semibold text-gray-900">{departmentLabel(dept)}</h3>
+                  {editDept?.id === dept.id ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input aria-label="Key" className="w-16" maxLength={1} inputMode="numeric" value={editDept.digit} onChange={e => setEditDept({ ...editDept, digit: e.target.value })} />
+                      <Input aria-label="Line name" className="w-56" maxLength={60} value={editDept.name} onChange={e => setEditDept({ ...editDept, name: e.target.value })} />
+                      <Button size="sm" onClick={saveDept} disabled={busy === `edit-${dept.id}`} className="bg-brand-purple text-white hover:bg-brand-purple/90">Save</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setEditDept(null)}>Cancel</Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold text-gray-900">{departmentLabel(dept)}</h3>
+                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Edit ${dept.name}`}
+                        onClick={() => setEditDept({ id: dept.id, name: dept.name, digit: dept.ivr_digit == null ? '' : String(dept.ivr_digit) })}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     <Label htmlFor={`lead-${dept.id}`} className="text-sm text-gray-600">Lead</Label>
                     <Select value={dept.lead_id || 'none'} onValueChange={v => setLead(dept, v)} disabled={busy === `lead-${dept.id}`}>
@@ -226,6 +261,11 @@ export function CallsAdminPanel({
                     </Select>
                   </div>
                 </div>
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <Switch checked={!!dept.handles_bookings} disabled={busy === `book-${dept.id}`} onCheckedChange={v => setHandlesBookings(dept, v)} aria-label={`${dept.name} handles meeting bookings`} />
+                  <CalendarClock className="h-4 w-4 text-brand-purple" aria-hidden />
+                  Handles meeting bookings <span className="text-xs text-gray-500">(its lead and members can add meetings in Bookings)</span>
+                </label>
                 <div className="flex flex-wrap items-center gap-2">
                   {deptMembers.length === 0 && <span className="text-sm text-gray-500">No one handles this line yet.</span>}
                   {deptMembers.map(m => {

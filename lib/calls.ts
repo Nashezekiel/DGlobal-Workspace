@@ -14,6 +14,7 @@ export interface CallDepartment {
   name: string
   ivr_digit: number | null
   lead_id: string | null
+  handles_bookings?: boolean
   created_at: string
 }
 

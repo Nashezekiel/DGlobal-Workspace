@@ -15,9 +15,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useMyAccess } from '@/lib/access'
+import { PUBLIC_BOOKING_OPEN } from '@/lib/bookings'
 
 type Status = 'new' | 'confirmed' | 'completed' | 'cancelled' | 'no_show'
-type Source = 'website' | 'call' | 'manual'
+type Source = 'website' | 'call' | 'manual' | 'lms'
 
 interface Booking {
   id: string
@@ -56,6 +57,7 @@ const SOURCE: Record<Source, { label: string; Icon: typeof Globe }> = {
   website: { label: 'Website', Icon: Globe },
   call: { label: 'Phone call', Icon: PhoneCall },
   manual: { label: 'Added by team', Icon: UserRound },
+  lms: { label: 'From the LMS', Icon: Globe },
 }
 
 type View = 'requests' | 'upcoming' | 'past' | 'all'
@@ -239,7 +241,7 @@ export function BookingsPage({ isAdmin }: { isAdmin: boolean }) {
     <div className="space-y-6">
       <PageHeader
         title="Bookings"
-        subtitle="Every meeting in one place: requests from the website, bookings from calls, and meetings the team adds. Confirmed meetings also show on the Calendar."
+        subtitle="Every meeting in one place. The team adds meetings booked by phone (key 5), on the LMS or in person; Admin and Levels 1–3 see them all. Confirmed meetings also show on the Calendar."
       />
 
       {notReady && <Card><CardContent className="p-6 text-gray-600">Bookings aren&apos;t set up yet.</CardContent></Card>}
@@ -254,7 +256,7 @@ export function BookingsPage({ isAdmin }: { isAdmin: boolean }) {
                 <Plus className="mr-1.5 h-4 w-4" /> Add meeting
               </Button>
             )}
-            {canManage && (
+            {canManage && PUBLIC_BOOKING_OPEN && (
               <Button variant="outline" onClick={copyLink} className="border-brand-purple text-brand-purple">
                 {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
                 {copied ? 'Copied' : 'Copy website booking link'}
@@ -302,7 +304,8 @@ export function BookingsPage({ isAdmin }: { isAdmin: boolean }) {
                   <Select value={form.source} onValueChange={v => setForm(f => ({ ...f, source: v as Source }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="call">Phone call</SelectItem>
+                      <SelectItem value="call">Phone call (key 5)</SelectItem>
+                      <SelectItem value="lms">LMS / main website</SelectItem>
                       <SelectItem value="manual">Other (in person, email, WhatsApp)</SelectItem>
                     </SelectContent>
                   </Select>
