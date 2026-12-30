@@ -13,6 +13,7 @@ const StatusCard = nextDynamic(() => import('@/components/StatusCard').then(mod 
   loading: () => <div className="h-24 bg-gray-100 rounded-xl animate-pulse" />
 })
 const CheckInCard = nextDynamic(() => import('@/components/cohort/CheckInCard').then(mod => ({ default: mod.CheckInCard })))
+const RoleDashboard = nextDynamic(() => import('@/components/dashboard/RoleDashboard').then(mod => ({ default: mod.RoleDashboard })))
 const LatestAnnouncement = nextDynamic(() => import('@/components/cohort/AnnouncementsPage').then(mod => ({ default: mod.LatestAnnouncement })))
 const PageHeader = nextDynamic(() => import('@/components/PageHeader').then(mod => ({ default: mod.PageHeader })))
 const TaskCard = nextDynamic(() => import('@/components/TaskCard').then(mod => ({ default: mod.TaskCard })), {
@@ -31,7 +32,7 @@ export default async function DashboardPage() {
     const userId = user.id
 
     // Single optimized query to fetch all tasks and submissions
-    const [tasksResult, submissionsResult] = await Promise.all([
+    const [tasksResult, submissionsResult, accessResult] = await Promise.all([
       supabase
         .from('tasks')
         .select('*')
@@ -39,8 +40,12 @@ export default async function DashboardPage() {
       supabase
         .from('submissions')
         .select('*')
-        .eq('worker_id', userId)
+        .eq('worker_id', userId),
+      supabase.rpc('dgg_my_access'),
     ])
+    // CEO / Directorate lead rather than carry tasks: their own task section only shows if Admin gives them tasks.
+    const myLevel = (accessResult.data as { level?: number | null } | null)?.level ?? null
+    const isLeadership = myLevel !== null && myLevel <= 2
 
     const allTasks: Task[] = (tasksResult.data || []) as Task[]
     const allSubmissions: Submission[] = (submissionsResult.data || []) as Submission[]
@@ -112,11 +117,14 @@ export default async function DashboardPage() {
       <div className="space-y-8">
         <PageHeader 
           title="Dashboard" 
-          subtitle="Welcome back! Here's your task overview and recent activity."
+          subtitle={isLeadership && allTasks.length === 0 ? "Welcome back! Here's how the company is doing today." : "Welcome back! Here's your task overview and recent activity."}
         />
 
         <LatestAnnouncement />
         <CheckInCard compact />
+        <RoleDashboard />
+
+        {(!isLeadership || allTasks.length > 0) && (<>
 
         {/* Status Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -241,6 +249,7 @@ export default async function DashboardPage() {
             </Card>
           </div>
         </div>
+        </>)}
       </div>
     )
   } catch (error) {

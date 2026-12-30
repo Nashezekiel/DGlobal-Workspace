@@ -14,25 +14,36 @@ const NotificationBell = lazy(() => import('@/components/NotificationBell').then
 const ProfileDropdown = lazy(() => import('@/components/ProfileDropdown').then(m => ({ default: m.ProfileDropdown })))
 const GlobalSearch = lazy(() => import('@/components/GlobalSearch').then(m => ({ default: m.GlobalSearch })))
 
+type NavGroup = 'main' | 'work' | 'lead' | 'team' | 'company'
+
+const GROUP_TITLE: Record<NavGroup, string | null> = {
+  main: null,
+  work: 'My work',
+  lead: 'Leading',
+  team: 'Team',
+  company: 'Company',
+}
+
+// workOnly: hidden for the CEO / Directorate unless Admin has given them tasks of their own.
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: Home },
-  { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList },
-  { href: '/calendar', label: 'Calendar', icon: Calendar },
-  { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, reviewersOnly: true },
-  { href: '/plans', label: 'Weekly Plans', icon: CalendarDays, plansOnly: true },
-  { href: '/insights', label: 'Insights', icon: LineChart, insightsOnly: true },
-  { href: '/achieved', label: 'Archived', icon: Trophy },
-  { href: '/messages', label: 'Messages', icon: MessageSquare },
-  { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
-  { href: '/attendance', label: 'Attendance', icon: CalendarCheck },
-  { href: '/announcements', label: 'Announcements', icon: Megaphone },
-  { href: '/voice', label: "Members' Voice", icon: MessagesSquare },
-  { href: '/elections', label: 'Elections', icon: Vote },
-  { href: '/structure', label: 'Our Structure', icon: Network },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
-  { href: '/reports', label: 'Reports', icon: FileText },
-  { href: '/report-bug', label: 'Report Bug', icon: Bug },
-  { href: '/profile', label: 'Profile Settings', icon: User },
+  { href: '/dashboard', label: 'Dashboard', icon: Home, group: 'main' as NavGroup },
+  { href: '/calendar', label: 'Calendar', icon: Calendar, group: 'main' as NavGroup },
+  { href: '/messages', label: 'Messages', icon: MessageSquare, group: 'main' as NavGroup },
+  { href: '/notifications', label: 'Notifications', icon: Bell, group: 'main' as NavGroup },
+  { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList, group: 'work' as NavGroup, workOnly: true },
+  { href: '/achieved', label: 'Archived', icon: Trophy, group: 'work' as NavGroup, workOnly: true },
+  { href: '/reports', label: 'Reports', icon: FileText, group: 'work' as NavGroup, workOnly: true },
+  { href: '/calls', label: 'Calls', icon: Phone, group: 'work' as NavGroup, callsOnly: true },
+  { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, group: 'lead' as NavGroup, reviewersOnly: true },
+  { href: '/insights', label: 'Insights', icon: LineChart, group: 'lead' as NavGroup, insightsOnly: true },
+  { href: '/plans', label: 'Weekly Plans', icon: CalendarDays, group: 'team' as NavGroup, plansOnly: true },
+  { href: '/attendance', label: 'Attendance', icon: CalendarCheck, group: 'team' as NavGroup },
+  { href: '/announcements', label: 'Announcements', icon: Megaphone, group: 'team' as NavGroup },
+  { href: '/voice', label: "Members' Voice", icon: MessagesSquare, group: 'team' as NavGroup },
+  { href: '/elections', label: 'Elections', icon: Vote, group: 'team' as NavGroup },
+  { href: '/structure', label: 'Our Structure', icon: Network, group: 'company' as NavGroup },
+  { href: '/report-bug', label: 'Report Bug', icon: Bug, group: 'company' as NavGroup },
+  { href: '/profile', label: 'Profile Settings', icon: User, group: 'company' as NavGroup },
 ]
 
 export default function WorkerLayout({
@@ -45,6 +56,7 @@ export default function WorkerLayout({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [callsOn, setCallsOn] = useState(false)
   const [access, setAccess] = useState<MyAccess | null>(null)
+  const [hasOwnTasks, setHasOwnTasks] = useState(true)
 
   // Calls only shows once Admin has switched it on
   useEffect(() => {
@@ -52,14 +64,23 @@ export default function WorkerLayout({
       .then(({ data }) => setCallsOn(!!data?.enabled))
     // Reviews, Weekly Plans and Insights show only to the people who use them
     fetchMyAccess().then(setAccess)
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return
+      const { count } = await supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assigned_to', user.id)
+      setHasOwnTasks((count ?? 0) > 0)
+    })
   }, [])
 
   const visibleNav = navItems.filter(item =>
     (!item.callsOnly || callsOn) &&
     (!item.reviewersOnly || !!access?.is_reviewer) &&
     (!item.plansOnly || !!(access?.in_squad || access?.is_manager || access?.is_exec)) &&
-    (!item.insightsOnly || !!(access?.is_exec || access?.is_reviewer))
+    (!item.insightsOnly || !!(access?.is_exec || access?.is_reviewer)) &&
+    (!item.workOnly || !(access?.level && access.level <= 2) || hasOwnTasks || pathname === item.href)
   )
+  const navSections = (Object.keys(GROUP_TITLE) as NavGroup[])
+    .map(g => ({ group: g, title: GROUP_TITLE[g], items: visibleNav.filter(i => i.group === g) }))
+    .filter(sec => sec.items.length > 0)
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
@@ -110,8 +131,11 @@ export default function WorkerLayout({
 
         {/* Navigation */}
         <nav className="flex-1 p-4 overflow-y-auto" aria-label="Main navigation">
+          {navSections.map(sec => (
+          <div key={sec.group} className="mb-3">
+          {sec.title && <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{sec.title}</p>}
           <ul className="space-y-1">
-            {visibleNav.map(({ href, label, icon: Icon }) => {
+            {sec.items.map(({ href, label, icon: Icon }) => {
               const isActive = pathname === href
               return (
                 <li key={href}>
@@ -132,6 +156,8 @@ export default function WorkerLayout({
               )
             })}
           </ul>
+          </div>
+          ))}
         </nav>
 
         {/* User Section */}
