@@ -26,6 +26,12 @@ export function OrgStructurePage({ isAdmin }: { isAdmin: boolean }) {
     ...(canDelegate ? [{ id: 'permissions' as const, label: 'Permissions', Icon: KeyRound }] : []),
   ]
 
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    if (wanted === 'manage' && isAdmin) setTab('manage')
+    else if (wanted === 'permissions') setTab('permissions')
+  }, [isAdmin])
+
   const load = useCallback(async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser()

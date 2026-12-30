@@ -57,8 +57,11 @@ import {
 } from 'lucide-react'
 import Image from 'next/image'
 import { deleteWorker } from './actions'
+import { POSITION_LABEL, type Position } from '@/lib/org'
 
 interface WorkerStats extends Profile {
+  position?: Position | null
+  staffNumber?: string | null
   tasksAssigned: number
   tasksCompleted: number
 }
@@ -176,10 +179,14 @@ export default function TeamManagementPage() {
 
   const fetchWorkers = async () => {
     setLoading(true)
-    const [profilesResult, tasksResult] = await Promise.all([
+    const [profilesResult, tasksResult, positionsResult] = await Promise.all([
       supabase.from('profiles').select('*').eq('role', 'worker').eq('approval_status', 'approved').order('full_name', { ascending: true }),
       supabase.from('tasks').select('assigned_to,assigned_role,status'),
+      supabase.from('org_positions').select('user_id,position,staff_number'),
     ])
+    const positions = new Map(
+      ((positionsResult.data || []) as { user_id: string; position: Position; staff_number: string }[]).map(p => [p.user_id, p]),
+    )
 
     const profiles: Profile[] = (profilesResult.data || []) as Profile[]
     const tasks: TaskSummary[] = (tasksResult.data || []) as TaskSummary[]
@@ -191,6 +198,8 @@ export default function TeamManagementPage() {
       ).length
       return {
         ...profile,
+        position: positions.get(profile.id)?.position ?? null,
+        staffNumber: positions.get(profile.id)?.staff_number ?? null,
         tasksAssigned: assignedSpecific,
         tasksCompleted: completedSpecific,
       }
@@ -355,6 +364,7 @@ export default function TeamManagementPage() {
                     {/* ── Scrollable columns ──────────────────────────────── */}
                     <TableHead className="whitespace-nowrap">Member ID</TableHead>
                     <TableHead>Role/Track</TableHead>
+                    <TableHead>Position</TableHead>
                     <TableHead>Tasks Assigned</TableHead>
                     <TableHead>Completed</TableHead>
                     <TableHead>Completion</TableHead>
@@ -401,6 +411,17 @@ export default function TeamManagementPage() {
 
                       <TableCell>
                         <span className="text-sm text-gray-700">{worker.job_role || 'Intern'}</span>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-sm font-medium text-gray-800 whitespace-nowrap">
+                            {worker.position ? POSITION_LABEL[worker.position] : 'Not set'}
+                          </span>
+                          {worker.staffNumber && <span className="font-mono text-[10px] text-gray-400">{worker.staffNumber}</span>}
+                          <Link href="/admin/structure?tab=manage" className="text-[11px] font-medium text-brand-purple hover:underline whitespace-nowrap">
+                            Change in Structure
+                          </Link>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <span className="font-medium text-gray-900">{worker.tasksAssigned}</span>
