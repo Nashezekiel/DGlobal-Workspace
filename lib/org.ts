@@ -33,6 +33,8 @@ export interface OrgPosition {
   squad_id: string | null
   staff_number: string
   can_approve: boolean
+  can_view_reports?: boolean
+  can_delegate?: boolean
   term_ends_on: string | null
   appointed_on: string
 }
@@ -112,7 +114,7 @@ export async function loadOrg(): Promise<OrgData | null> {
   const [unitsRes, squadsRes, posRes] = await Promise.all([
     supabase.from('org_units').select('id, name, tagline, color, sort_order').order('sort_order'),
     supabase.from('org_squads').select('id, unit_id, number, name, description, status, manager_id, leader_id').order('number'),
-    supabase.from('org_positions').select('user_id, position, level, squad_id, staff_number, can_approve, term_ends_on, appointed_on'),
+    supabase.from('org_positions').select('*'),
   ])
   if (isMissingTable(unitsRes.error) || isMissingTable(squadsRes.error) || isMissingTable(posRes.error)) return null
   if (unitsRes.error || squadsRes.error || posRes.error) throw new Error('load failed')

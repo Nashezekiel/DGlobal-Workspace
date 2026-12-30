@@ -1,11 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, Network, Settings2 } from 'lucide-react'
+import { KeyRound, Loader2, Network, Settings2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { loadOrg, type OrgData } from '@/lib/org'
+import { useMyAccess } from '@/lib/access'
+import { OrgPermissions } from './OrgPermissions'
 import { OrgChart } from './OrgChart'
 import { OrgManage } from './OrgManage'
 
@@ -15,7 +17,14 @@ export function OrgStructurePage({ isAdmin }: { isAdmin: boolean }) {
   const [loading, setLoading] = useState(true)
   const [notReady, setNotReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'chart' | 'manage'>('chart')
+  const [tab, setTab] = useState<'chart' | 'manage' | 'permissions'>('chart')
+  const access = useMyAccess()
+  const canDelegate = isAdmin || !!access?.can_delegate
+  const tabs = [
+    { id: 'chart' as const, label: 'Chart', Icon: Network },
+    ...(isAdmin ? [{ id: 'manage' as const, label: 'Manage', Icon: Settings2 }] : []),
+    ...(canDelegate ? [{ id: 'permissions' as const, label: 'Permissions', Icon: KeyRound }] : []),
+  ]
 
   const load = useCallback(async () => {
     try {
@@ -46,9 +55,9 @@ export function OrgStructurePage({ isAdmin }: { isAdmin: boolean }) {
 
       {data && (
         <>
-          {isAdmin && (
+          {tabs.length > 1 && (
             <div role="tablist" aria-label="Structure sections" className="inline-flex rounded-lg border border-gray-200 bg-white p-1">
-              {([['chart', 'Chart', Network], ['manage', 'Manage', Settings2]] as const).map(([id, label, Icon]) => (
+              {tabs.map(({ id, label, Icon }) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
                   className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${tab === id ? 'bg-brand-purple text-white' : 'text-gray-700 hover:bg-gray-50'}`}>
                   <Icon className="h-4 w-4" /> {label}
@@ -56,9 +65,11 @@ export function OrgStructurePage({ isAdmin }: { isAdmin: boolean }) {
               ))}
             </div>
           )}
-          {tab === 'chart' || !isAdmin
-            ? <Card><CardContent className="p-4 md:p-6"><OrgChart data={data} currentUserId={userId} isAdmin={isAdmin} /></CardContent></Card>
-            : <OrgManage data={data} onChanged={load} />}
+          {tab === 'chart' && <Card><CardContent className="p-4 md:p-6"><OrgChart data={data} currentUserId={userId} isAdmin={isAdmin} /></CardContent></Card>}
+          {tab === 'manage' && isAdmin && <OrgManage data={data} onChanged={load} />}
+          {tab === 'permissions' && canDelegate && (
+            <OrgPermissions data={data} currentUserId={userId} canGiveDelegate={isAdmin || access?.level === 1} onChanged={load} />
+          )}
         </>
       )}
     </div>

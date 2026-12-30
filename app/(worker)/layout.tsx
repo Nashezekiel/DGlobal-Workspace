@@ -4,8 +4,9 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck } from 'lucide-react'
+import { ClipboardList, MessageSquare, FileText, Bug, LogOut, Home, Bell, Menu, X, User, Trophy, Phone, Network, ClipboardCheck, CalendarDays, LineChart } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
+import { fetchMyAccess, type MyAccess } from '@/lib/access'
 import { Button } from '@/components/ui/button'
 import dgLogo from '@/app/DGlogo.png'
 
@@ -17,6 +18,8 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/my-tasks', label: 'My Tasks', icon: ClipboardList },
   { href: '/reviews', label: 'Reviews', icon: ClipboardCheck, reviewersOnly: true },
+  { href: '/plans', label: 'Weekly Plans', icon: CalendarDays, plansOnly: true },
+  { href: '/insights', label: 'Insights', icon: LineChart, insightsOnly: true },
   { href: '/achieved', label: 'Archived', icon: Trophy },
   { href: '/messages', label: 'Messages', icon: MessageSquare },
   { href: '/calls', label: 'Calls', icon: Phone, callsOnly: true },
@@ -36,17 +39,22 @@ export default function WorkerLayout({
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [callsOn, setCallsOn] = useState(false)
-  const [isReviewer, setIsReviewer] = useState(false)
+  const [access, setAccess] = useState<MyAccess | null>(null)
 
   // Calls only shows once Admin has switched it on
   useEffect(() => {
     supabase.from('call_settings').select('enabled').eq('id', 1).maybeSingle()
       .then(({ data }) => setCallsOn(!!data?.enabled))
-    // Reviews shows for Squad Leaders, Operational Managers and Approvers
-    supabase.rpc('dgg_is_reviewer').then(({ data }) => setIsReviewer(data === true))
+    // Reviews, Weekly Plans and Insights show only to the people who use them
+    fetchMyAccess().then(setAccess)
   }, [])
 
-  const visibleNav = navItems.filter(item => (!item.callsOnly || callsOn) && (!item.reviewersOnly || isReviewer))
+  const visibleNav = navItems.filter(item =>
+    (!item.callsOnly || callsOn) &&
+    (!item.reviewersOnly || !!access?.is_reviewer) &&
+    (!item.plansOnly || !!(access?.in_squad || access?.is_manager || access?.is_exec)) &&
+    (!item.insightsOnly || !!(access?.is_exec || access?.is_reviewer))
+  )
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
